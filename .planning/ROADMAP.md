@@ -42,7 +42,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. On the breadboard, changing a sensor (covering the LDR, or triggering the digital input) switches the LED through the shared engine. Holding the value at the threshold does not make it flicker, thanks to hysteresis and the minimum on/off time. The same engine file passes its pytest suite on the laptop.
   5. The sync contract (`POST /api/device/sync`, JSON shapes, config document) is written down. The database built from the models has users, devices, rooms, sensors, rules, settings, readings, events and alerts, and it is exported as `schema.sql`.
 
-**Plans**: 5 plans
+**Plans**: 1/5 plans executed
 **Plan count rationale**: coarse granularity aims for 1-3 plans per phase. Phase 1 has 5 because of its hardware gates. Each gate needs its own blocking pause and its own wave: the user's laptop gate (package approval, PostgreSQL server setup, maqueta photos), `esptool chip-id` before any pin exists (D-07), the bench and hotspot session, and the physical breadboard session. Laptop-only work (01-01 to 01-03) is kept apart from board work (01-04, 01-05), so a hardware delay never blocks the software foundation.
 **Evidence captured**: coupon and printer photos (user), slicer time per part, cold-boot ping log, flicker test clip, pytest output, `schema.sql`, the first rows of the test table, and a decision log entry for the chip variant and the printer.
 **Needs the sensor list for**: sensor pocket shapes in the coupon and in the room modules, and the `pins.py` assignments. Until it arrives, use generic `digital` and `adc` drivers and generic mounts.
@@ -51,7 +51,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 Plans:
 **Wave 1**
 
-- [ ] 01-01-PLAN.md — Blocking user gate first (PyPI pins approval, local PostgreSQL 18 server + `.env` URLs, maqueta photos), then the walking skeleton on the laptop: pinned Python 3.14 project, psycopg reaching the local PostgreSQL, FastAPI `/ping` + `POST /api/device/sync` on `0.0.0.0:8000`, firmware HTTP/1.0 helper (`httpmini.py`) proven over real sockets, shared engine (require/trigger/hold, hysteresis, dwell, manual, default) + `sala_config.json` with pytest (wave 1)
+- [x] 01-01-PLAN.md — Blocking user gate first (PyPI pins approval, local PostgreSQL 18 server + `.env` URLs, maqueta photos), then the walking skeleton on the laptop: pinned Python 3.14 project, psycopg reaching the local PostgreSQL, FastAPI `/ping` + `POST /api/device/sync` on `0.0.0.0:8000`, firmware HTTP/1.0 helper (`httpmini.py`) proven over real sockets, shared engine (require/trigger/hold, hysteresis, dwell, manual, default) + `sala_config.json` with pytest (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -165,7 +165,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4. The Phase 1 print runs in 
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Print Started and Hotspot Proven | 0/5 | Not started | - |
+| 1. Print Started and Hotspot Proven | 1/5 | In Progress|  |
 | 2. Core Loop: The App Controls the House | 0/3 | Not started | - |
 | 3. Alerts, History and Reports | 0/3 | Not started | - |
 | 4. Maqueta Assembled and Defense Ready | 0/3 | Not started | - |

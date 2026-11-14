@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
 current_phase: 01
-current_phase_name: print-started-and-hotspot-proven
+current_phase_name: Print Started and Hotspot Proven
 status: executing
-stopped_at: Phase 1 context gathered
-last_updated: "2026-11-14T19:55:52.443Z"
-last_activity: 2026-11-12
-last_activity_desc: Roadmap created (4 phases, 43/43 v1 requirements mapped)
-state_head: 60f63ec0d35d02d6940e495130849dd8cccda84a
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-11-14T20:19:39.579Z"
+last_activity: 2026-11-14
+last_activity_desc: Phase 01 execution started
+state_head: 17250b5b0b13a738863df33014eb84ed3ba69a8c
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 5
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-09)
 
 **Core value:** In the live defense, a sensor change on the maqueta visibly changes the lights and appears in the app, and a setting changed in the app changes how the house behaves.
-**Current focus:** Phase 1: Print Started and Hotspot Proven
+**Current focus:** Phase 01 — Print Started and Hotspot Proven
 
 ## Current Position
 
-Phase: 01 (print-started-and-hotspot-proven) — READY TO EXECUTE
-Plan: 0 of 3 in current phase
+Phase: 01 (Print Started and Hotspot Proven) — EXECUTING
+Plan: 2 of 5
 Status: Ready to execute
-Last activity: 2026-11-12 — Roadmap created (4 phases, 43/43 v1 requirements mapped)
+Last activity: 2026-11-14 — Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -54,6 +54,11 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: -
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 01 P01 | ~25min (continuation) | 3 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -67,6 +72,7 @@ Recent decisions affecting current work:
 - [Roadmap]: ESP32 finds the laptop via configured host + one-command mpremote update; UDP discovery deferred (EXT-04)
 - [Roadmap]: Report is printable HTML saved as PDF from the browser; no server PDF (EXT-07)
 - [Roadmap]: Evidence rule: each phase closes with its test-table rows and evidence files
+- [Phase 01]: [Phase 01-01] Env secrets loaded with python-dotenv in app/tests (no --env-file); PostgreSQL 18 is the DB, superseding SQLite text
 
 ### Pending Todos
 
@@ -90,6 +96,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-14T15:41:17.050Z
-Stopped at: Phase 1 context gathered
-Resume file: .planning/phases/01-print-started-and-hotspot-proven/01-CONTEXT.md
+Last session: 2026-11-14T20:19:39.561Z
+Stopped at: Completed 01-01-PLAN.md
+Resume file: None
