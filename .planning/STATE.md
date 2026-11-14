@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Print Started and Hotspot Proven
 status: executing
-stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-11-14T20:25:12.630Z"
+stopped_at: Completed 01-03-PLAN.md
+last_updated: "2026-11-14T20:30:48.570Z"
 last_activity: 2026-11-14
 last_activity_desc: Phase 01 execution started
-state_head: 5014b4a4fe4925b230de3cb399efbe0a4b236979
+state_head: 87fb273977f2d231b9556de7788325efefe3edfa
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 5
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-09)
 ## Current Position
 
 Phase: 01 (Print Started and Hotspot Proven) — EXECUTING
-Plan: 3 of 5
+Plan: 4 of 5
 Status: Ready to execute
 Last activity: 2026-11-14 — Phase 01 execution started
 
@@ -60,6 +60,7 @@ Progress: [░░░░░░░░░░] 0%
 |------|----------|-------|-------|
 | Phase 01 P01 | ~25min (continuation) | 3 tasks | 15 files |
 | Phase 01 P02 | 5min | 2 tasks | 11 files |
+| Phase 01 P03 | 30min | 3 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -75,6 +76,8 @@ Recent decisions affecting current work:
 - [Roadmap]: Evidence rule: each phase closes with its test-table rows and evidence files
 - [Phase 01]: [Phase 01-01] Env secrets loaded with python-dotenv in app/tests (no --env-file); PostgreSQL 18 is the DB, superseding SQLite text
 - [Phase 01]: [Phase 01-02]: main.py catches only Exception (KeyboardInterrupt and CancelledError pass), narrowing the catch-everything rule; recorded as DEC-06 by Plan 01-03
+- [Phase 01]: DEC-05: PostgreSQL 18 local + SQLAlchemy 2.1.8 + psycopg 3.3.9, no Alembic (user decision 2026-11-14)
+- [Phase 01]: DEC-06: firmware main.py catches only Exception so the board can always be interrupted
 
 ### Pending Todos
 
@@ -98,6 +101,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-14T20:25:12.612Z
-Stopped at: Completed 01-02-PLAN.md
+Last session: 2026-11-14T20:30:48.547Z
+Stopped at: Completed 01-03-PLAN.md
 Resume file: None

@@ -42,7 +42,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. On the breadboard, changing a sensor (covering the LDR, or triggering the digital input) switches the LED through the shared engine. Holding the value at the threshold does not make it flicker, thanks to hysteresis and the minimum on/off time. The same engine file passes its pytest suite on the laptop.
   5. The sync contract (`POST /api/device/sync`, JSON shapes, config document) is written down. The database built from the models has users, devices, rooms, sensors, rules, settings, readings, events and alerts, and it is exported as `schema.sql`.
 
-**Plans**: 2/5 plans executed
+**Plans**: 3/5 plans executed
 **Plan count rationale**: coarse granularity aims for 1-3 plans per phase. Phase 1 has 5 because of its hardware gates. Each gate needs its own blocking pause and its own wave: the user's laptop gate (package approval, PostgreSQL server setup, maqueta photos), `esptool chip-id` before any pin exists (D-07), the bench and hotspot session, and the physical breadboard session. Laptop-only work (01-01 to 01-03) is kept apart from board work (01-04, 01-05), so a hardware delay never blocks the software foundation.
 **Evidence captured**: photos of the printed maqueta (user), `esptool chip-id` output, cold-boot ping log, outage logs, flicker/gesture clip, pytest output, `schema.sql`, `docs/contract.md`, the Phase 1 test-table rows (`docs/pruebas/01-0*.md`) and decision-log entries in `docs/decisiones.md`. The chip variant is recorded in `docs/evidence/chip-id.txt` and the `pins.py` header.
 **Sensor list**: known (D-03): LDR, PIR HC-SR501 and HC-SR04 ultrasonic, with one light channel (D-06).
@@ -56,7 +56,7 @@ Plans:
 **Wave 2** *(blocked on Wave 1 completion)*
 
 - [x] 01-02-PLAN.md — Firmware harness on the laptop, no board and no GPIO numbers: drivers, known-network join, control loop + network task proven with fake hardware against the real backend, boot guard, `tools/device.py` (deploy, set-host, ip, watch, engine-cases) proven with `--dry-run` (wave 2)
-- [ ] 01-03-PLAN.md — Generic SQLAlchemy schema on the local PostgreSQL server (user decision 2026-11-14), seeded from the config document and tested against `casa_test`, + `docs/schema.sql` via `pg_dump`, sync contract `docs/contract.md` checked against the code, and D-01 records (MAQ-01/MAQ-02 satisfied by the user's printed maqueta, photos checked) plus DEC-05 PostgreSQL and DEC-06 boot guard (wave 2)
+- [x] 01-03-PLAN.md — Generic SQLAlchemy schema on the local PostgreSQL server (user decision 2026-11-14), seeded from the config document and tested against `casa_test`, + `docs/schema.sql` via `pg_dump`, sync contract `docs/contract.md` checked against the code, and D-01 records (MAQ-01/MAQ-02 satisfied by the user's printed maqueta, photos checked) plus DEC-05 PostgreSQL and DEC-06 boot guard (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -165,7 +165,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4. The Phase 1 print runs in 
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Print Started and Hotspot Proven | 2/5 | In Progress|  |
+| 1. Print Started and Hotspot Proven | 3/5 | In Progress|  |
 | 2. Core Loop: The App Controls the House | 0/3 | Not started | - |
 | 3. Alerts, History and Reports | 0/3 | Not started | - |
 | 4. Maqueta Assembled and Defense Ready | 0/3 | Not started | - |
