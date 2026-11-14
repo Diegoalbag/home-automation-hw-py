@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Print Started and Hotspot Proven
 status: executing
-stopped_at: Completed 01-01-PLAN.md
-last_updated: "2026-11-14T20:19:39.579Z"
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-11-14T20:25:12.630Z"
 last_activity: 2026-11-14
 last_activity_desc: Phase 01 execution started
-state_head: 17250b5b0b13a738863df33014eb84ed3ba69a8c
+state_head: 5014b4a4fe4925b230de3cb399efbe0a4b236979
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 5
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-09)
 ## Current Position
 
 Phase: 01 (Print Started and Hotspot Proven) — EXECUTING
-Plan: 2 of 5
+Plan: 3 of 5
 Status: Ready to execute
 Last activity: 2026-11-14 — Phase 01 execution started
 
@@ -59,6 +59,7 @@ Progress: [░░░░░░░░░░] 0%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 01 P01 | ~25min (continuation) | 3 tasks | 15 files |
+| Phase 01 P02 | 5min | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -73,6 +74,7 @@ Recent decisions affecting current work:
 - [Roadmap]: Report is printable HTML saved as PDF from the browser; no server PDF (EXT-07)
 - [Roadmap]: Evidence rule: each phase closes with its test-table rows and evidence files
 - [Phase 01]: [Phase 01-01] Env secrets loaded with python-dotenv in app/tests (no --env-file); PostgreSQL 18 is the DB, superseding SQLite text
+- [Phase 01]: [Phase 01-02]: main.py catches only Exception (KeyboardInterrupt and CancelledError pass), narrowing the catch-everything rule; recorded as DEC-06 by Plan 01-03
 
 ### Pending Todos
 
@@ -96,6 +98,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-14T20:19:39.561Z
-Stopped at: Completed 01-01-PLAN.md
+Last session: 2026-11-14T20:25:12.612Z
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None
