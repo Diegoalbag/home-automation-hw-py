@@ -1,0 +1,270 @@
+# Contrato de sincronización y documento de configuración
+
+Referencia única para el backend (Fase 2), el firmware y el simulador. Los identificadores van tal cual en inglés. Las pruebas de `tests/test_contract.py` validan los ejemplos de la sección 7 contra los modelos pydantic de `backend/app/main.py` y comprueban que cada clave de `shared/sala_config.json` está documentada aquí (D-10).
+
+## 1. Transporte
+
+- El ESP32 siempre inicia la comunicación. El backend nunca se conecta al dispositivo.
+- HTTP/1.0 con `Connection: close`, cuerpo JSON en UTF-8. Cliente: `firmware/httpmini.py`.
+- El backend se direcciona con una IP literal y el puerto 8000. Sin nombres de host y sin mDNS.
+- Cada petición tiene un tiempo límite duro de 3 s en el dispositivo.
+- Peticiones y respuestas de unos 4 KB como máximo: el dispositivo lee como mucho 4096 bytes (`max_resp`). Si el documento de configuración crece, hay que subir `max_resp` de forma deliberada.
+- El dispositivo ignora cualquier respuesta que no sea 200 y sigue ejecutando su configuración actual. El bucle de control nunca espera a la red.
+
+## 2. `GET /ping?dev=<device_id>&up=<uptime_ms>`
+
+Comprobación de alcance que el dispositivo envía al arrancar hasta recibir el primer 200.
+
+- Respuesta: `{"ok": true, "t": "<UTC ISO>"}`.
+- La línea del registro de acceso del backend (IP del cliente, `dev`, `up`) es la evidencia del arranque en frío.
+
+## 3. `POST /api/device/sync`
+
+Cabecera obligatoria `X-Device-Token`. Falta o es incorrecta: 401. Servidor sin token configurado: 401 (falla cerrado). Cuerpo inválido: 422.
+
+### Petición
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `device_id` | texto (1 a 32) | Nombre del dispositivo, p. ej. `esp32-01` |
+| `config_version` | entero >= 0 | Versión del documento que el dispositivo está aplicando |
+| `uptime_ms` | entero | Milisegundos desde el arranque |
+| `heap_free` | entero | Memoria libre, -1 si no se conoce |
+| `readings[]` | lista, máximo 32 | Lecturas: `sensor_id`, `value` (`null` si aún no hay muestra), `age_ms` |
+| `lights[]` | lista, máximo 16 | Estado de las luces: `room_id`, `on`, `reason` (código de la sección 5) |
+| `events[]` | lista, máximo 16 | Eventos: `type`, `age_ms`; `boot` en el primer informe |
+| `diag` | objeto | Diagnóstico: `ticks`, `max_gap_ms`, `net_ok`, `net_fail`, `hc_fails`, `mem_free` |
+
+`max_gap_ms` es el mayor intervalo entre vueltas del bucle de control desde el último informe aceptado. Debe ser pequeño aunque la red falle.
+
+### Respuesta
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `server_time` | texto | Hora UTC del servidor en ISO 8601 |
+| `config_version` | entero | Versión vigente en el servidor |
+| `config` | objeto | Solo cuando `config_version` del servidor difiere de la del dispositivo. Siempre el documento completo, nunca un parche |
+
+### Reglas
+
+- El servidor pone la hora y deduce el instante de cada lectura a partir de `age_ms`. El dispositivo nunca envía hora de reloj.
+- El modo Manual es estado deseado dentro de la configuración (`mode`, `manual_on`) y cada cambio incrementa `version`.
+- Un servidor que no guarda ningún documento de configuración (el backend actual) responde con la versión del propio dispositivo y sin `config`.
+
+## 4. Documento de configuración
+
+`shared/sala_config.json` es el ejemplo canónico y también la configuración que el firmware lleva por defecto.
+
+### Raíz
+
+| Clave | Descripción |
+|-------|-------------|
+| `version` | Entero; sube con cada cambio |
+| `sync_ms` | Periodo entre sincronizaciones, en milisegundos |
+| `sensors` | Lista de sensores |
+| `rooms` | Lista de habitaciones |
+
+### `sensors[]`
+
+| Clave | Descripción |
+|-------|-------------|
+| `id` | Identificador del sensor |
+| `room_id` | Habitación a la que pertenece |
+| `name` | Nombre visible |
+| `unit` | Unidad (`raw`, `cm`) o `null` |
+| `driver` | `adc`, `digital` o `hcsr04` |
+| `pin` | GPIO del chip identificado, o `null` |
+| `poll_ms` | Periodo de muestreo |
+| `deadband` | Cambio mínimo para informar un valor nuevo |
+| `params` | Parámetros del driver, ver abajo |
+
+Claves de `params`:
+
+| Clave | Driver | Descripción |
+|-------|--------|-------------|
+| `atten` | `adc` | Atenuación, `11db` para el rango de 3,3 V |
+| `oversample` | `adc` | Muestras promediadas por lectura |
+| `smooth` | todos | Tamaño de la ventana del filtro |
+| `median` | `hcsr04` | `true` usa la mediana superior en lugar de la media |
+| `warmup_s` | `digital` | Segundos de calentamiento del PIR |
+| `echo_pin` | `hcsr04` | GPIO del pin ECHO, o `null` |
+| `timeout_us` | `hcsr04` | Tiempo máximo de espera del eco |
+| `max_cm` | `hcsr04` | Distancia máxima válida |
+
+### `rooms[]`
+
+| Clave | Descripción |
+|-------|-------------|
+| `id` | Identificador de la habitación |
+| `name` | Nombre visible |
+| `light` | Objeto con `pin` (GPIO o `null`) y `active_high` (`true` si el nivel alto enciende) |
+| `mode` | `auto` o `manual` |
+| `manual_on` | Estado pedido en modo Manual |
+| `default_on` | Estado cuando no hay bloque `auto` |
+| `auto` | Reglas automáticas: `require`, `trigger`, `hold_s`, `min_on_s`, `min_off_s` |
+
+### Condición (elementos de `require` y `trigger`)
+
+| Clave | Descripción |
+|-------|-------------|
+| `sensor_id` | Sensor evaluado |
+| `op` | `<`, `<=`, `>`, `>=` o `==` |
+| `threshold` | Umbral |
+| `hyst` | Histéresis |
+
+### Semántica de los pines (D-07)
+
+`pin`, `echo_pin` y `light.pin` son números GPIO del chip identificado. Valen `null` hasta que se ejecuta `esptool chip-id` y se escribe `firmware/pins.py`. El firmware se niega a iniciar un sensor o una luz cuyo pin sea `null`. Las pruebas comparan solo conjuntos de claves, así que escribir pines o recalibrar el LDR no deja obsoleto el ejemplo de la sección 7.
+
+## 5. Semántica del motor (D-09, D-10, D-11)
+
+Implementada en `shared/engine.py`, la misma para backend, simulador y firmware.
+
+- Todas las condiciones de `require` activas Y alguna de `trigger` activa: la luz se enciende.
+- `hold_s`: la luz se mantiene encendida durante `hold_s` segundos tras el último momento en que se cumplieron ambas partes.
+- Si `require` deja de cumplirse (hay luz ambiente), la luz se apaga de inmediato, sujeta a `min_on_s`.
+- Histéresis por operador: `<` y `<=` se liberan en `threshold + hyst`; `>` y `>=` se liberan en `threshold - hyst`; `==` ignora `hyst`.
+- Una lectura `null` conserva el estado anterior de esa condición.
+- `min_on_s` y `min_off_s` bloquean un cambio hasta que pasa ese tiempo desde el último cambio. El primer cambio tras el arranque es inmediato.
+- El modo Manual ignora los sensores y los tiempos mínimos.
+- Sin bloque `auto`, la luz sigue `default_on`.
+
+### Códigos de motivo
+
+La interfaz construye el texto en español a partir de estos códigos.
+
+| Código | Significado |
+|--------|-------------|
+| `manual` | Modo Manual, manda `manual_on` |
+| `default` | Sin bloque `auto`, manda `default_on` |
+| `auto:trigger` | Se cumplen `require` y algún `trigger` |
+| `auto:hold` | Se mantiene encendida durante `hold_s` |
+| `auto:idle` | Apagada, no se cumple la regla |
+| `auto:dwell` | Un cambio queda bloqueado por `min_on_s` o `min_off_s` |
+
+## 6. Correspondencia con la base de datos
+
+| Documento | Base de datos |
+|-----------|---------------|
+| `rooms[].auto.hold_s` | `rooms.hold_s` |
+| `rooms[].auto.min_on_s` | `rooms.min_on_s` |
+| `rooms[].auto.min_off_s` | `rooms.min_off_s` |
+| `rooms[].light.pin` | `rooms.light_pin` |
+| `rooms[].light.active_high` | `rooms.light_active_high` |
+| `require` o `trigger` | `rules.role` |
+| posición en la lista | `rules.position` |
+| `hyst` | `rules.hysteresis` |
+| `sensors[].params` | `sensors.params_json` |
+| `version` | `settings.config_version` |
+| `sync_ms` | `settings.sync_ms` |
+
+## 7. Ejemplos
+
+Petición:
+
+```json request
+{
+  "device_id": "esp32-01",
+  "config_version": 1,
+  "uptime_ms": 123456,
+  "heap_free": 82000,
+  "readings": [
+    {"sensor_id": 1, "value": 21000, "age_ms": 40},
+    {"sensor_id": 2, "value": 0, "age_ms": 80},
+    {"sensor_id": 3, "value": null, "age_ms": 0}
+  ],
+  "lights": [
+    {"room_id": 1, "on": false, "reason": "auto:idle"}
+  ],
+  "events": [
+    {"type": "boot", "age_ms": 0}
+  ],
+  "diag": {
+    "ticks": 1200,
+    "max_gap_ms": 112,
+    "net_ok": 3,
+    "net_fail": 0,
+    "hc_fails": 0,
+    "mem_free": 82000
+  }
+}
+```
+
+Respuesta cuando las versiones coinciden (sin `config`):
+
+```json response
+{
+  "server_time": "2026-11-14T12:00:00+00:00",
+  "config_version": 1
+}
+```
+
+Respuesta con una versión nueva (documento completo):
+
+```json response
+{
+  "server_time": "2026-11-14T12:00:01+00:00",
+  "config_version": 2,
+  "config": {
+    "version": 2,
+    "sync_ms": 1000,
+    "sensors": [
+      {
+        "id": 1,
+        "room_id": 1,
+        "name": "Luminosidad",
+        "unit": "raw",
+        "driver": "adc",
+        "pin": null,
+        "poll_ms": 200,
+        "deadband": 500,
+        "params": {"atten": "11db", "oversample": 16, "smooth": 8}
+      },
+      {
+        "id": 2,
+        "room_id": 1,
+        "name": "Movimiento",
+        "unit": null,
+        "driver": "digital",
+        "pin": null,
+        "poll_ms": 100,
+        "deadband": 0,
+        "params": {"warmup_s": 60, "smooth": 1}
+      },
+      {
+        "id": 3,
+        "room_id": 1,
+        "name": "Distancia",
+        "unit": "cm",
+        "driver": "hcsr04",
+        "pin": null,
+        "poll_ms": 150,
+        "deadband": 1,
+        "params": {"echo_pin": null, "timeout_us": 12000, "max_cm": 200, "smooth": 3, "median": true}
+      }
+    ],
+    "rooms": [
+      {
+        "id": 1,
+        "name": "Sala",
+        "light": {"pin": null, "active_high": true},
+        "mode": "auto",
+        "manual_on": false,
+        "default_on": false,
+        "auto": {
+          "require": [
+            {"sensor_id": 1, "op": "<", "threshold": 16000, "hyst": 4000}
+          ],
+          "trigger": [
+            {"sensor_id": 3, "op": "<", "threshold": 10, "hyst": 4},
+            {"sensor_id": 2, "op": "==", "threshold": 1, "hyst": 0}
+          ],
+          "hold_s": 25,
+          "min_on_s": 3,
+          "min_off_s": 1
+        }
+      }
+    ]
+  }
+}
+```
