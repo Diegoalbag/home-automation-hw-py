@@ -1,0 +1,33 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": null,
+  "phases": [
+    {
+      "number": "1",
+      "name": "Print Started and Hotspot Proven",
+      "status": "pending"
+    },
+    {
+      "number": "2",
+      "name": "Core Loop: The App Controls the House",
+      "status": "pending"
+    },
+    {
+      "number": "3",
+      "name": "Alerts, History and Reports",
+      "status": "pending"
+    },
+    {
+      "number": "4",
+      "name": "Maqueta Assembled and Defense Ready",
+      "status": "pending"
+    }
+  ],
+  "next": {
+    "command": "/gsd:progress --next",
+    "label": "Advance to the next step",
+    "reason": "Phase 01 of 4 · 0% · executing"
+  },
+  "updated_at": "2026-11-14T19:55:52.458Z"
+}
