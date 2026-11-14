@@ -71,6 +71,7 @@ In the live defense, a sensor change on the maqueta visibly changes the lights a
 - **Demo environment**: Backend and database run on the user's laptop, ESP32 connects through a phone hotspot — the defense cannot depend on classroom Wi-Fi or internet
 - **Language**: Formal documentation and presentation in Spanish; the app UI is also in Spanish to match the audience
 - **Assignment**: Must cover every required deliverable in the course PDF — this is what gets graded
+- **Database**: a PostgreSQL server running locally on the laptop (Homebrew `postgresql@18` service, offline at the defense). The course PDF requires a database server (MySQL or PostgreSQL); a file database is not acceptable (user decision 2026-11-14)
 
 ## Key Decisions
 
@@ -81,8 +82,10 @@ In the live defense, a sensor change on the maqueta visibly changes the lights a
 | Laptop + phone hotspot at the defense | Removes dependence on classroom network | — Pending |
 | Python web app, single codebase | One language and one project; works on a projector and on a phone | — Pending |
 | MicroPython on the ESP32 | Same language as the backend, fast iteration; unusual sensors may need a driver | — Pending |
-| Claude generates the OpenSCAD house model | Parametric model can adapt once the sensor list arrives | — Pending |
+| Claude generates the OpenSCAD house model | Parametric model can adapt once the sensor list arrives | Superseded 2026-11-14: the user designed and printed a single-room maqueta (D-01) |
 | Claude drafts full Spanish documentation; user adds personal details, photos and conclusions | Documentation is a graded third of the project and the user is solo with under a week | — Pending |
+| Single-room printed maqueta (Sala), one light channel | The user already printed it; it matches the demo story | Adopted (D-01, D-06) |
+| PostgreSQL 18 server on the laptop (Homebrew service) | The course PDF requires a database server (MySQL or PostgreSQL); SQLite is not acceptable | Adopted 2026-11-14 (user decision, DEC-05) |
 
 ## Evolution
 

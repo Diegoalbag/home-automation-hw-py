@@ -8,7 +8,7 @@
 
 1. **Transport: plain HTTP + JSON, ESP32 is always the client.** No MQTT broker, no WebSocket on the device. One request per second carries readings up and config/commands down.
 2. **Backend: FastAPI + Jinja2 + HTMX + Server-Sent Events, one process, one codebase.** Not NiceGUI (4.0.0 shipped 5 days ago with breaking changes), not Django (heavier than needed).
-3. **Database: SQLite file + SQLAlchemy 2.1 ORM.** Ship a `schema.sql` dump as a deliverable.
+3. **Database: PostgreSQL 18 server on the laptop (Homebrew service) + SQLAlchemy 2.1 ORM with psycopg 3.** Ship a `pg_dump --schema-only` dump as `schema.sql`. (User decision 2026-11-14: the course requires a database server.)
 4. **Frontend assets vendored locally.** The defense has no internet, so no CDN links.
 5. **Everything installs and imports on the dev Mac's Python 3.14.7.** A smoke test of the stack below passed in a fresh `uv` venv (see "Verification Performed").
 
@@ -140,15 +140,16 @@ Device discovery on the hotspot: **do not rely on mDNS.** A name announced by th
 
 | Technology | Version | Purpose | Why | Confidence |
 |------------|---------|---------|-----|------------|
-| SQLite | bundled with Python 3.14 (`sqlite3` stdlib) | Single-file database | Zero install, zero service, file can be attached as evidence, runs on the laptop. Set `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON` on every connection (FKs are OFF by default). | HIGH |
+| PostgreSQL | 18.7 installed (Homebrew `postgresql@18`, keg-only, `brew services`) | Database server | Required by the course PDF; runs locally and offline; FKs enforced natively; partial unique indexes | HIGH |
+| psycopg[binary] | 3.3.9 | PostgreSQL driver for SQLAlchemy (`postgresql+psycopg://`) | Prebuilt cp314 wheels, no compiler | HIGH |
 | SQLAlchemy | **2.1.8** (2026-11-03) | ORM and `create_all` schema creation | Declarative models double as the schema source for the ER diagram; typed `Mapped[...]` style; 3.14 classifier present, installed fine. Use sync `Session` (FastAPI runs sync endpoints in a threadpool; no async driver needed at this scale). | HIGH |
 
 2.1 notes that matter: Python 3.11+ required; `Session` now autoflushes before every execution; `select().filter_by()` over joins can raise `AmbiguousColumnError` (use `.where(Model.col == ...)`). Everything written in 2.0 style otherwise works.
 
-- **No Alembic.** Schema changes during a one-week build are handled by deleting the `.db` and re-seeding; add a `seed.py` that creates rooms, a demo user and sample thresholds. Export `sqlite3 casa.db .schema > docs/schema.sql` as the "base de datos" deliverable.
+- **No Alembic.** Schema changes during a one-week build are handled by dropping and recreating the tables (`python -m backend.app.seed --reset`); the seed creates rooms, sensors and rules from the config document. Export with `$(brew --prefix postgresql@18)/bin/pg_dump --schema-only --no-owner --no-privileges` into `docs/schema.sql` as the "base de datos" deliverable.
 - **Data volume:** one reading per sensor per second is ~86k rows/day/sensor, which SQLite handles, but store a row only when the value changes by more than a delta or every N seconds, and index `(sensor_id, ts)`. Reports use SQL `GROUP BY` on time buckets.
 - **Not SQLModel (0.0.48):** pre-1.0 wrapper over SQLAlchemy and Pydantic; adds a layer and a second set of docs for no benefit here.
-- **Not PostgreSQL/MySQL:** a second service to install and keep running on a laptop that must work offline. **Open question:** confirm the course PDF does not mandate a specific DBMS (the PROJECT.md only says "base de datos"). If it does, Postgres or MySQL is a swap of the connection URL because the ORM is portable.
+- **Not a file database:** the course PDF requires a server (MySQL or PostgreSQL), as decided by the user on 2026-11-14. PostgreSQL was chosen over MySQL; MySQL has no partial indexes, and `uq_alert_open` relies on one.
 - **Not raw `sqlite3` only:** valid for a smaller app, but the ORM gives relationships, typed models and cleaner report queries for roughly the same amount of code.
 
 ### Authentication
@@ -234,7 +235,7 @@ Fritzing is manual GUI drag-and-drop with no text generation, so use it only if 
 | Web framework | FastAPI | Django 6.1.3 | Heavier than a one-week project needs; live push needs extra ASGI work. |
 | Live push | SSE | WebSocket | Unidirectional need; SSE reconnects for free. |
 | ORM | SQLAlchemy 2.1.8 | SQLModel 0.0.48 | Pre-1.0 extra layer. |
-| DB | SQLite | PostgreSQL/MySQL | Extra service on an offline laptop; revisit only if the PDF mandates it. |
+| DB | PostgreSQL 18 (local server) | MySQL / file database | MySQL lacks partial indexes; a file database is rejected by the course |
 | Migrations | none (`create_all` + seed) | Alembic 1.20.1 | Schema churn is handled by recreating the file. |
 | Password hashing | pwdlib[argon2] | passlib / bcrypt direct | Unmaintained / 72-byte footguns. |
 | Session | Signed cookie | JWT | No benefit for a same-origin browser app. |

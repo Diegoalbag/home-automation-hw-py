@@ -21,7 +21,7 @@ Four vertical slices, each demoable when it closes. Phase 1 takes on the two ris
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Print Started and Hotspot Proven** - The house is printing, the ESP32 reaches the laptop over the real hotspot, and a sensor switches a breadboard LED through the shared engine
+- [ ] **Phase 1: Print Started and Hotspot Proven** - The maqueta is already printed (single room, D-01), the ESP32 reaches the laptop over the real hotspot, and a sensor switches a breadboard LED through the shared engine
 - [ ] **Phase 2: Core Loop: The App Controls the House** - Login, a live Spanish dashboard and Auto/Manual control that the ESP32 and the simulator both obey, including when offline
 - [ ] **Phase 3: Alerts, History and Reports** - Stored readings and events, alerts with acknowledgement, sensor and global settings, charts, the printable report and the design artifacts
 - [ ] **Phase 4: Maqueta Assembled and Defense Ready** - Assembled and calibrated maqueta, finished documentation and test evidence, slides, demo script, rehearsals and code freeze
@@ -30,23 +30,23 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 ### Phase 1: Print Started and Hotspot Proven
 
-**Goal**: The two unrecoverable risks are retired on Day 1. The house is printing from a validated parametric model, the ESP32 reaches the laptop over the real phone hotspot from a cold boot, and on the breadboard a sensor switches an LED through the same rule engine the backend and simulator will use.
+**Goal**: The two unrecoverable risks are retired on Day 1. The maqueta is already printed by the user (a single living room, Sala; D-01), the ESP32 reaches the laptop over the real phone hotspot from a cold boot, and on the breadboard a sensor switches an LED through the same rule engine the backend and simulator will use.
 **Mode:** mvp
 **Depends on**: Nothing (first phase)
 **Requirements**: MAQ-01, MAQ-02, MAQ-04, DEV-01, DATA-03
 **Success Criteria** (what must be TRUE):
 
-  1. **[HUMAN]** The user has printed the tolerance coupon (LED hole, sensor pockets, snap-fit tabs at three tolerances) and picked the tolerances that fit. The OpenSCAD model is updated with them.
-  2. Running the OpenSCAD model produces separate STL parts: a base with a cable cavity, one module per room, and a 2-4 piece roof. Every part has a recorded slicer estimate of about 6 hours or less. **[HUMAN]** The first full part is on the printer by the end of the day.
+  1. The maqueta is already printed by the user: one open-front living room (Sala) with a pitched roof and furniture (D-01). MAQ-01 and MAQ-02 are satisfied by that print and recorded in `docs/decisiones.md`. **[HUMAN]** Photos of it are in `docs/evidence/maqueta/`.
+  2. The pinned Python 3.14 project, the FastAPI backend on `0.0.0.0:8000` and the firmware's HTTP/1.0 client are proven end-to-end by pytest, and the ESP32 runs MicroPython 1.29.0 with the shared engine cases passing on the device.
   3. **[HUMAN]** The ESP32 cold-boots three times in a row, joins the real phone hotspot, and gets a response from the laptop's `/ping` on port 8000 through the macOS firewall. The phone's browser also reaches the laptop. While `/ping` is unreachable, a firmware spike shows that the control loop keeps running, using asyncio streams with a hard timeout.
   4. On the breadboard, changing a sensor (covering the LDR, or triggering the digital input) switches the LED through the shared engine. Holding the value at the threshold does not make it flicker, thanks to hysteresis and the minimum on/off time. The same engine file passes its pytest suite on the laptop.
   5. The sync contract (`POST /api/device/sync`, JSON shapes, config document) is written down. The database built from the models has users, devices, rooms, sensors, rules, settings, readings, events and alerts, and it is exported as `schema.sql`.
 
 **Plans**: 2/5 plans executed
 **Plan count rationale**: coarse granularity aims for 1-3 plans per phase. Phase 1 has 5 because of its hardware gates. Each gate needs its own blocking pause and its own wave: the user's laptop gate (package approval, PostgreSQL server setup, maqueta photos), `esptool chip-id` before any pin exists (D-07), the bench and hotspot session, and the physical breadboard session. Laptop-only work (01-01 to 01-03) is kept apart from board work (01-04, 01-05), so a hardware delay never blocks the software foundation.
-**Evidence captured**: coupon and printer photos (user), slicer time per part, cold-boot ping log, flicker test clip, pytest output, `schema.sql`, the first rows of the test table, and a decision log entry for the chip variant and the printer.
-**Needs the sensor list for**: sensor pocket shapes in the coupon and in the room modules, and the `pins.py` assignments. Until it arrives, use generic `digital` and `adc` drivers and generic mounts.
-**Gates**: (a) If the ESP32 can't reach the laptop on the real phone by the end of Day 1, switch to the second hotspot or a travel router before any feature work. (b) If the print isn't viable by the end of Day 2 (printer unavailable, failed parts), switch to a foam-board or cardboard maqueta with the same floor plan.
+**Evidence captured**: photos of the printed maqueta (user), `esptool chip-id` output, cold-boot ping log, outage logs, flicker/gesture clip, pytest output, `schema.sql`, `docs/contract.md`, the Phase 1 test-table rows (`docs/pruebas/01-0*.md`) and decision-log entries in `docs/decisiones.md`. The chip variant is recorded in `docs/evidence/chip-id.txt` and the `pins.py` header.
+**Sensor list**: known (D-03): LDR, PIR HC-SR501 and HC-SR04 ultrasonic, with one light channel (D-06).
+**Gates**: (a) If the ESP32 can't reach the laptop on the real phone by the end of Day 1, switch to the second hotspot or a travel router before any feature work. (b) Retired by D-01: the maqueta is already printed.
 
 Plans:
 **Wave 1**

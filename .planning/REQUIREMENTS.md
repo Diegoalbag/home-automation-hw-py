@@ -59,16 +59,16 @@ Requirements for the graded delivery. Each maps to roadmap phases.
 
 ### Maqueta (MAQ)
 
-- [ ] **MAQ-01**: A parametric OpenSCAD model generates a modular house (base with cable cavity, one module per room, split roof) as STL parts that each print in about 6 hours or less
-- [ ] **MAQ-02**: A small tolerance-test print validates the LED, sensor and snap-fit dimensions before the full print
-- [ ] **MAQ-03**: The assembled maqueta has light per room driven through transistors, sensors mounted, and no light bleed between rooms
+- [ ] **MAQ-01**: A parametric OpenSCAD model generates a modular house (base with cable cavity, one module per room, split roof) as STL parts that each print in about 6 hours or less — *Satisfied by the user's own printed single-room maqueta (Sala); no parametric model is produced (D-01, 2026-11-14).*
+- [ ] **MAQ-02**: A small tolerance-test print validates the LED, sensor and snap-fit dimensions before the full print — *Satisfied by the user's own print; fit was validated on the finished maqueta (D-01).*
+- [ ] **MAQ-03**: The assembled maqueta has light per room driven through transistors, sensors mounted, and no light bleed between rooms — *Single room (Sala): one transistor light channel; the between-rooms light-bleed clause does not apply (D-01, D-06).*
 - [ ] **MAQ-04**: ESP32 connects to the laptop over the real phone hotspot from a cold boot, with the macOS firewall allowing it
 - [ ] **MAQ-05**: Thresholds are calibrated in the presentation room using live raw values in the app
 
 ### Formal Deliverables (DOC)
 
 - [ ] **DOC-01**: A Spanish draft covers all 16 sections of the course template, written from the real project, with placeholders for the user's personal details, photos and conclusions
-- [ ] **DOC-02**: Design artifacts exist: maqueta design, component list, connection diagram with pin table, main screens, ER diagram, system flow
+- [ ] **DOC-02**: Design artifacts exist: maqueta design, component list, connection diagram with pin table, main screens, ER diagram, system flow — *Maqueta design = photos of the printed maqueta plus a simple floor-plan sketch (D-01).*
 - [ ] **DOC-03**: A test table with evidence covers data registration, sensors, database connection, reports, alerts and the maqueta, traced to these requirements
 - [ ] **DOC-04**: Spanish presentation slides exist for the final defense
 - [ ] **DOC-05**: A demo script, rehearsal checklist, backup demo video plan and code freeze are prepared
@@ -169,4 +169,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-11-12*
-*Last updated: 2026-11-12 after roadmap creation (traceability filled)*
+*Last updated: 2026-11-14 after Phase 1 planning (D-01 annotations)*
