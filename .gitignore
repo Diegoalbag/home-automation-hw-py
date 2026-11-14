@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+firmware/device_config.json
+firmware/bin/
