@@ -1,0 +1,11 @@
+{
+  "device_id": "esp32-01",
+  "device_token": "CHANGE-ME",
+  "backend_host": "172.20.10.2",
+  "backend_port": 8000,
+  "timeout_s": 3,
+  "networks": [
+    {"ssid": "CHANGE-ME-hotspot", "password": "CHANGE-ME"},
+    {"ssid": "CHANGE-ME-backup", "password": "CHANGE-ME"}
+  ]
+}
