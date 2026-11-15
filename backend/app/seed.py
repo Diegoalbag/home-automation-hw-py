@@ -23,7 +23,7 @@ CONFIG_PATH = ROOT / "shared" / "sala_config.json"
 # process environment win (load_dotenv does not override by default).
 load_dotenv(ROOT / ".env")
 
-DEVICE_NAME = "esp32-01"
+DEVICE_NAME = "casa-sala"
 
 
 def load_config(path=CONFIG_PATH):

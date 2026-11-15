@@ -58,7 +58,7 @@ def cfg(tmp_path):
 def test_help_lists_subcommands():
     res = run_tool(["--help"])
     assert res.returncode == 0
-    for name in ("deploy", "set-host", "ip", "watch", "engine-cases", "compile"):
+    for name in ("deploy", "set-host", "ip", "watch", "engine-cases", "compile", "token"):
         assert name in res.stdout
 
 
@@ -204,3 +204,76 @@ def test_examples_hold_no_secrets():
         assert ign.returncode == 0, "%s must be git-ignored" % path
         tracked = subprocess.run(["git", "ls-files", path], cwd=str(ROOT), capture_output=True, text=True)
         assert tracked.stdout.strip() == "", "%s must not be tracked" % path
+
+
+ENV_LINES = [
+    "DATABASE_URL=postgresql+psycopg://casa:not-a-real-pw-1@localhost:5432/casa\n",
+    "TEST_DATABASE_URL=postgresql+psycopg://casa:not-a-real-pw-2@localhost:5432/casa_test\n",
+    "# comentario que debe sobrevivir\n",
+    "DEVICE_TOKEN=CHANGE-ME\n",
+]
+
+
+@pytest.fixture
+def env_file(tmp_path):
+    p = tmp_path / "entorno.txt"
+    p.write_text("".join(ENV_LINES))
+    return p
+
+
+def _env_value(path, key):
+    for line in path.read_text().splitlines():
+        if line.startswith(key + "="):
+            return line.split("=", 1)[1]
+    return None
+
+
+def test_token_writes_both_files_without_printing(cfg, env_file):
+    extra = {"CASA_ENV_FILE": str(env_file)}
+    res = run_tool(["--dry-run", "token"], cfg, extra)
+    assert res.returncode == 0
+    assert "dry-run" in res.stdout
+    assert json.loads(cfg.read_text())["device_token"] == "CHANGE-ME"
+    assert env_file.read_text() == "".join(ENV_LINES)
+
+    res = run_tool(["token"], cfg, extra)
+    assert res.returncode == 0, res.stdout + res.stderr
+    token = json.loads(cfg.read_text())["device_token"]
+    assert len(token) == 32 and token != "CHANGE-ME"
+    assert _env_value(env_file, "DEVICE_TOKEN") == token
+    assert env_file.read_text().splitlines(keepends=True)[:3] == ENV_LINES[:3]
+    assert len(env_file.read_text().splitlines()) == 4
+    assert token not in res.stdout + res.stderr
+    for key in ("DATABASE_URL", "TEST_DATABASE_URL", "DEVICE_TOKEN"):
+        assert key in res.stdout
+    assert "not-a-real-pw" not in res.stdout + res.stderr
+
+    again = run_tool(["token"], cfg, extra)
+    assert again.returncode == 0
+    assert json.loads(cfg.read_text())["device_token"] == token
+    assert _env_value(env_file, "DEVICE_TOKEN") == token
+    assert token not in again.stdout + again.stderr
+
+
+def test_token_check_and_missing_env_file(cfg, env_file, tmp_path):
+    extra = {"CASA_ENV_FILE": str(env_file)}
+    assert run_tool(["token"], cfg, extra).returncode == 0
+    token = json.loads(cfg.read_text())["device_token"]
+
+    ok = run_tool(["token", "--check"], cfg, extra)
+    assert ok.returncode == 0
+    assert "token ok" in ok.stdout
+    assert token not in ok.stdout + ok.stderr
+
+    env_file.write_text(env_file.read_text().replace(token, "otro-valor"))
+    bad = run_tool(["token", "--check"], cfg, extra)
+    assert bad.returncode == 1
+    assert token not in bad.stdout + bad.stderr and "otro-valor" not in bad.stdout + bad.stderr
+
+    missing = tmp_path / "no-existe.env"
+    fresh = tmp_path / "fresh_config.json"
+    shutil.copy(EXAMPLE, fresh)
+    res = run_tool(["token"], fresh, {"CASA_ENV_FILE": str(missing)})
+    assert res.returncode == 2
+    assert not missing.exists()
+    assert json.loads(fresh.read_text())["device_token"] == "CHANGE-ME"

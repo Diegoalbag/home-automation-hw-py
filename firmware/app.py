@@ -1,4 +1,4 @@
-# ESP32 application: a control loop that NEVER touches the network, plus a network
+# ESP8266 application: a control loop that NEVER touches the network, plus a network
 # task that reports to the backend. MicroPython 1.29 and CPython 3.14 (laptop harness).
 # No f-strings and no annotations on purpose. `machine` and `drivers` are imported
 # only inside build() so the laptop harness needs no fake hardware modules.
@@ -43,6 +43,7 @@ def new_stats():
         "net_ok": 0,
         "net_fail": 0,
         "hc_fails": 0,
+        "mem_gc_min": -1,  # lowest free heap measured right after a gc.collect() (Plan 01-05 gate)
         "boot_ms": now_ms(),
     }
 
@@ -52,6 +53,14 @@ def _mem_free():
     if f is None:
         return -1
     return f()
+
+
+def _note_heap(stats):
+    """Collect, then keep the lowest free heap seen right after a collection."""
+    gc.collect()
+    free = _mem_free()
+    if free >= 0 and (stats["mem_gc_min"] < 0 or free < stats["mem_gc_min"]):
+        stats["mem_gc_min"] = free
 
 
 def make_sensor(scfg, drv):
@@ -124,7 +133,7 @@ async def control_loop(rooms, sensors, stats, period_ms=100, status_every_ms=500
         if now >= next_status:
             next_status = now + status_every_ms
             print(
-                "ctl ticks=%d gap=%d gap_max=%d net_ok=%d net_fail=%d hc_fails=%d mem=%d v=%s"
+                "ctl ticks=%d gap=%d gap_max=%d net_ok=%d net_fail=%d hc_fails=%d mem=%d memgc=%d v=%s vals=%s"
                 % (
                     stats["ticks"],
                     gap,
@@ -133,7 +142,9 @@ async def control_loop(rooms, sensors, stats, period_ms=100, status_every_ms=500
                     stats["net_fail"],
                     stats["hc_fails"],
                     _mem_free(),
+                    stats["mem_gc_min"],
                     version,
+                    values,
                 )
             )
         await sleep_ms(period_ms)
@@ -175,7 +186,7 @@ async def _net_body(cfg, dev, rooms, sensors, stats):
     port = dev["backend_port"]
     tmo = dev.get("timeout_s", 3)
     if dev.get("networks"):
-        await net.connect_known(dev["networks"])
+        await net.connect_known(dev["networks"], hostname=dev.get("device_id"))
     # Boot phase: GET /ping until the backend answers (cold-boot evidence in its log).
     while True:
         try:
@@ -216,7 +227,7 @@ async def _net_body(cfg, dev, rooms, sensors, stats):
         except Exception as e:
             stats["net_fail"] += 1
             print("net fail sync", repr(e))
-            gc.collect()
+        _note_heap(stats)
         await sleep_ms(cfg.get("sync_ms", 1000))
 
 
@@ -251,7 +262,7 @@ def build(cfg):
     for rcfg in cfg["rooms"]:
         pin_no = rcfg.get("light", {}).get("pin")
         if pin_no is None:
-            raise ValueError("pin de luz sin asignar en la habitación %d: ejecuta chip-id (Plan 01-04, D-07)" % rcfg["id"])
+            raise ValueError("pin de luz sin asignar en la habitación %d: ejecuta chip-id (Plan 01-05, D-07)" % rcfg["id"])
         rooms.append(make_room(rcfg, machine.Pin(pin_no, machine.Pin.OUT)))
     return rooms, sensors
 
@@ -265,6 +276,12 @@ async def main(cfg, dev, rooms, sensors):
 
 
 def run():
+    try:
+        import machine
+
+        machine.freq(160000000)  # 160 MHz when the port allows it (RESEARCH addendum section 8)
+    except Exception:
+        pass
     cfg = load_json("sala_config.json")
     if cfg is None:
         raise OSError("falta sala_config.json")

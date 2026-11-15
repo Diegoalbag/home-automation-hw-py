@@ -25,20 +25,35 @@ FW_MODULES = ("app", "net", "httpmini", "engine", "drivers")
 # ---------------------------------------------------------------- fakes
 
 def make_fake_network(accept=()):
-    """A fake `network` module: WLAN joins only SSIDs in `accept`, records `tried`."""
+    """A fake `network` module: WLAN joins only SSIDs in `accept`, records `tried`.
+
+    Like a fresh MicroPython install, the access point (AP_IF) starts active; the
+    module-level hostname() records the names it is given.
+    """
     mod = types.ModuleType("network")
     mod.STA_IF = 0
+    mod.AP_IF = 1
     mod.tried = []
+    mod.hostnames = []
+    mod.active_state = {0: False, 1: True}
+
+    def hostname(name=None):
+        if name is not None:
+            mod.hostnames.append(name)
+        return mod.hostnames[-1] if mod.hostnames else "MicroPython"
 
     class WLAN:
         PM_NONE = 0
 
         def __init__(self, iface):
+            self.iface = iface
             self.up = False
             self.ssid = None
 
         def active(self, flag=None):
-            return True
+            if flag is None:
+                return mod.active_state[self.iface]
+            mod.active_state[self.iface] = bool(flag)
 
         def config(self, **kw):
             return None
@@ -60,6 +75,7 @@ def make_fake_network(accept=()):
             return ("10.0.0.7", "255.255.255.0", "10.0.0.1", "10.0.0.1")
 
     mod.WLAN = WLAN
+    mod.hostname = hostname
     return mod
 
 
@@ -181,7 +197,7 @@ def test_control_loop_keeps_ticking_while_backend_blackholed(fw, capsys):
     drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, hand)
     stats = fw.new_stats()
     dev = {
-        "device_id": "esp32-01",
+        "device_id": "casa-sala",
         "device_token": "x",
         "backend_host": "10.255.255.1",
         "backend_port": 8000,
@@ -206,7 +222,10 @@ def test_control_loop_keeps_ticking_while_backend_blackholed(fw, capsys):
     assert any(line.startswith("light 1 1 auto:trigger {") for line in out.splitlines())
 
 
-def test_net_task_reports_to_real_backend(fw, backend_server):
+def test_net_task_reports_to_real_backend(fw, backend_server, monkeypatch, capsys):
+    import gc
+
+    monkeypatch.setattr(gc, "mem_free", lambda: 20000, raising=False)
     cfg = sala()
     cfg["sync_ms"] = 200
     dark, hand, far, _ = levels(cfg)
@@ -220,13 +239,36 @@ def test_net_task_reports_to_real_backend(fw, backend_server):
     async def go():
         await run_for(
             2.5,
-            fw.control_loop(rooms, sensors, stats),
+            fw.control_loop(rooms, sensors, stats, status_every_ms=500),
             fw.net_task(cfg, dev, rooms, sensors, stats),
         )
 
     asyncio.run(go())
     assert stats["net_ok"] >= 1
     assert stats["gap_win"] < 300
+    assert stats["mem_gc_min"] == 20000
+    ctl = [l for l in capsys.readouterr().out.splitlines() if l.startswith("ctl ")]
+    assert ctl
+    assert "memgc=20000" in ctl[-1]
+    head, _, tail = ctl[-1].partition(" vals=")
+    assert head.endswith(" v=0") and tail
+    vals = ast.literal_eval(tail)
+    assert isinstance(vals, dict) and sensor_ids(cfg)[0] in vals
+
+
+def test_memgc_is_minus_one_before_any_sync(fw, capsys):
+    cfg = sala()
+    dark, hand, far, _ = levels(cfg)
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, hand)
+    stats = fw.new_stats()
+    assert stats["mem_gc_min"] == -1
+
+    async def go():
+        await run_for(0.8, fw.control_loop(rooms, sensors, stats, status_every_ms=300))
+
+    asyncio.run(go())
+    ctl = [l for l in capsys.readouterr().out.splitlines() if l.startswith("ctl ")]
+    assert ctl and all("memgc=-1" in l for l in ctl)
 
 
 def test_connect_known_uses_second_network(fw, monkeypatch):
@@ -242,6 +284,21 @@ def test_connect_known_uses_second_network(fw, monkeypatch):
     wlan = asyncio.run(net.connect_known(networks, per_net_s=1))
     assert wlan.isconnected()
     assert fake.tried == ["phone", "backup"]
+
+
+def test_connect_known_turns_ap_off_and_sets_hostname(fw, monkeypatch, capsys):
+    fake = make_fake_network(accept={"phone"})
+    monkeypatch.setitem(sys.modules, "network", fake)
+    import net
+
+    net = importlib.reload(net)
+    assert fake.active_state[fake.AP_IF] is True  # fresh-install behavior
+    networks = [{"ssid": "phone", "password": "x"}]
+    wlan = asyncio.run(net.connect_known(networks, per_net_s=1, hostname="casa-sala"))
+    assert wlan.isconnected()
+    assert fake.active_state[fake.AP_IF] is False
+    assert fake.hostnames == ["casa-sala"]
+    assert "net ok phone 10.0.0.7 ap False" in capsys.readouterr().out.splitlines()
 
 
 def test_hold_then_off_on_fake_hardware(fw):

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Herramienta de laptop para la placa ESP8266 (envuelve mpremote).
 
-Subcomandos: deploy, compile, set-host, ip, watch, engine-cases.
+Subcomandos: deploy, compile, token, set-host, ip, watch, engine-cases.
 Con --dry-run se imprime la llamada a mpremote (línea `mpremote: ...`) y no se
 ejecuta nada, de modo que todo se puede probar sin placa.
 """
@@ -9,6 +9,7 @@ import argparse
 import ipaddress
 import json
 import os
+import secrets
 import shlex
 import shutil
 import socket
@@ -175,6 +176,85 @@ def cmd_deploy(args):
     return run(args, argv)
 
 
+def env_file_path():
+    """Archivo de entorno del repo (git-ignorado); CASA_ENV_FILE lo reemplaza, para las pruebas."""
+    env = os.environ.get("CASA_ENV_FILE")
+    return Path(env) if env else ROOT / ".env"
+
+
+def _env_keys(text):
+    keys = set()
+    for line in text.splitlines():
+        s = line.strip()
+        if s and not s.startswith("#") and "=" in s:
+            keys.add(s.split("=", 1)[0].strip())
+    return keys
+
+
+def _env_get(text, key):
+    for line in text.splitlines():
+        if line.startswith(key + "="):
+            return line.split("=", 1)[1].strip()
+    return None
+
+
+def cmd_token(args):
+    """Genera (o revisa) el token del dispositivo sin imprimirlo nunca (D-13)."""
+    cfg_path = device_config_path()
+    env_path = env_file_path()
+    if not cfg_path.exists():
+        print("falta la configuración del dispositivo (copia device_config.example.json)", file=sys.stderr)
+        return 2
+    if not env_path.exists():
+        print("falta el archivo de entorno con las URLs de la base de datos (puerta del plan 01-01)", file=sys.stderr)
+        return 2
+    dev = json.loads(cfg_path.read_text())
+    env_text = env_path.read_text()
+    keys = ", ".join(sorted(_env_keys(env_text)))
+    current = dev.get("device_token")
+    if args.check:
+        if not current or current == "CHANGE-ME":
+            print("token sin generar en la configuración del dispositivo", file=sys.stderr)
+            return 1
+        if _env_get(env_text, "DEVICE_TOKEN") != current:
+            print("el DEVICE_TOKEN del archivo de entorno no coincide con el de la placa", file=sys.stderr)
+            return 1
+        missing = [k for k in ("DATABASE_URL", "TEST_DATABASE_URL") if k not in _env_keys(env_text)]
+        if missing:
+            print("faltan claves en el archivo de entorno: %s" % ", ".join(missing), file=sys.stderr)
+            return 1
+        print("token ok")
+        print("claves: %s" % keys)
+        return 0
+    if args.dry_run:
+        print("token: dry-run, nada escrito")
+        return 0
+    generated = not current or current == "CHANGE-ME"
+    token = secrets.token_urlsafe(24) if generated else current
+    if generated:
+        dev["device_token"] = token
+        cfg_path.write_text(json.dumps(dev, indent=2, ensure_ascii=False) + "\n")
+    lines = env_text.splitlines(keepends=True)
+    out, done = [], False
+    for line in lines:
+        if line.startswith("DEVICE_TOKEN="):
+            nl = "\n" if line.endswith("\n") else ""
+            out.append("DEVICE_TOKEN=%s%s" % (token, nl))
+            done = True
+        else:
+            out.append(line)
+    if not done:
+        if out and not out[-1].endswith("\n"):
+            out[-1] += "\n"
+        out.append("DEVICE_TOKEN=%s\n" % token)
+    new_text = "".join(out)
+    if new_text != env_text:
+        env_path.write_text(new_text)
+    print("token listo" if generated else "token ya existente")
+    print("claves: %s" % ", ".join(sorted(_env_keys(new_text))))
+    return 0
+
+
 def cmd_set_host(args):
     try:
         ip = str(ipaddress.IPv4Address(args.ip))
@@ -287,6 +367,10 @@ def build_parser():
     c = sub.add_parser("compile", help="compilar los módulos a .mpy con mpy-cross 1.29.0 (rutas a y b)")
     c.add_argument("--out-dir", default=str(MPY_DIR))
     c.set_defaults(fn=cmd_compile)
+
+    k = sub.add_parser("token", help="generar el token del dispositivo en la configuración y el archivo de entorno")
+    k.add_argument("--check", action="store_true", help="solo comprobar; imprime nombres de claves, nunca valores")
+    k.set_defaults(fn=cmd_token)
 
     h = sub.add_parser("set-host", help="cambiar backend_host en la placa (una sola llamada)")
     h.add_argument("ip")

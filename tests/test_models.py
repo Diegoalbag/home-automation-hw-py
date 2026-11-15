@@ -142,7 +142,7 @@ def test_check_constraints(seeded):
 
 def test_seed_sala(seeded, config):
     s = seeded
-    assert s.scalar(select(Device.name)) == "esp32-01"
+    assert s.scalar(select(Device.name)) == "casa-sala"
     room = s.scalars(select(Room)).one()
     assert room.name == "Sala"
     assert room.light_pin == config["rooms"][0]["light"]["pin"]
