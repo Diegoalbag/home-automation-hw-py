@@ -11,7 +11,7 @@
       "pin": null,
       "poll_ms": 200,
       "deadband": 500,
-      "params": {"atten": "11db", "oversample": 16, "smooth": 8}
+      "params": {"oversample": 16, "smooth": 8}
     },
     {
       "id": 2,

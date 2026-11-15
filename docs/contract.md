@@ -4,7 +4,7 @@ Referencia única para el backend (Fase 2), el firmware y el simulador. Los iden
 
 ## 1. Transporte
 
-- El ESP32 siempre inicia la comunicación. El backend nunca se conecta al dispositivo.
+- La placa (ESP8266) siempre inicia la comunicación. El backend nunca se conecta al dispositivo.
 - HTTP/1.0 con `Connection: close`, cuerpo JSON en UTF-8. Cliente: `firmware/httpmini.py`.
 - El backend se direcciona con una IP literal y el puerto 8000. Sin nombres de host y sin mDNS.
 - Cada petición tiene un tiempo límite duro de 3 s en el dispositivo.
@@ -26,7 +26,7 @@ Cabecera obligatoria `X-Device-Token`. Falta o es incorrecta: 401. Servidor sin 
 
 | Campo | Tipo | Descripción |
 |-------|------|-------------|
-| `device_id` | texto (1 a 32) | Nombre del dispositivo, p. ej. `esp32-01` |
+| `device_id` | texto (1 a 32) | Nombre del dispositivo, p. ej. `casa-sala` |
 | `config_version` | entero >= 0 | Versión del documento que el dispositivo está aplicando |
 | `uptime_ms` | entero | Milisegundos desde el arranque |
 | `heap_free` | entero | Memoria libre, -1 si no se conoce |
@@ -73,7 +73,7 @@ Cabecera obligatoria `X-Device-Token`. Falta o es incorrecta: 401. Servidor sin 
 | `name` | Nombre visible |
 | `unit` | Unidad (`raw`, `cm`) o `null` |
 | `driver` | `adc`, `digital` o `hcsr04` |
-| `pin` | GPIO del chip identificado, o `null` |
+| `pin` | Número GPIO del chip identificado; para el driver `adc`, el canal ADC (0, pin A0, en el ESP8266); o `null` |
 | `poll_ms` | Periodo de muestreo |
 | `deadband` | Cambio mínimo para informar un valor nuevo |
 | `params` | Parámetros del driver, ver abajo |
@@ -82,7 +82,6 @@ Claves de `params`:
 
 | Clave | Driver | Descripción |
 |-------|--------|-------------|
-| `atten` | `adc` | Atenuación, `11db` para el rango de 3,3 V |
 | `oversample` | `adc` | Muestras promediadas por lectura |
 | `smooth` | todos | Tamaño de la ventana del filtro |
 | `median` | `hcsr04` | `true` usa la mediana superior en lugar de la media |
@@ -114,7 +113,7 @@ Claves de `params`:
 
 ### Semántica de los pines (D-07)
 
-`pin`, `echo_pin` y `light.pin` son números GPIO del chip identificado. Valen `null` hasta que se ejecuta `esptool chip-id` y se escribe `firmware/pins.py`. El firmware se niega a iniciar un sensor o una luz cuyo pin sea `null`. Las pruebas comparan solo conjuntos de claves, así que escribir pines o recalibrar el LDR no deja obsoleto el ejemplo de la sección 7.
+`pin`, `echo_pin` y `light.pin` son números GPIO del chip identificado (para el driver `adc`, `pin` es el canal ADC, el 0, que es el pin A0). `Pin(n)` usa el número GPIO, nunca la etiqueta `Dn` de la placa. El ESP8266 tiene un solo canal analógico, así que una placa admite como máximo un sensor `adc`. Valen `null` hasta que se ejecuta `esptool chip-id` y se escribe `firmware/pins.py`. El firmware se niega a iniciar un sensor o una luz cuyo pin sea `null`. Las pruebas comparan solo conjuntos de claves, así que escribir pines o recalibrar el LDR no deja obsoleto el ejemplo de la sección 7.
 
 ## 5. Semántica del motor (D-09, D-10, D-11)
 
@@ -164,10 +163,10 @@ Petición:
 
 ```json request
 {
-  "device_id": "esp32-01",
+  "device_id": "casa-sala",
   "config_version": 1,
   "uptime_ms": 123456,
-  "heap_free": 82000,
+  "heap_free": 18000,
   "readings": [
     {"sensor_id": 1, "value": 21000, "age_ms": 40},
     {"sensor_id": 2, "value": 0, "age_ms": 80},
@@ -185,7 +184,7 @@ Petición:
     "net_ok": 3,
     "net_fail": 0,
     "hc_fails": 0,
-    "mem_free": 82000
+    "mem_free": 18000
   }
 }
 ```
@@ -218,7 +217,7 @@ Respuesta con una versión nueva (documento completo):
         "pin": null,
         "poll_ms": 200,
         "deadband": 500,
-        "params": {"atten": "11db", "oversample": 16, "smooth": 8}
+        "params": {"oversample": 16, "smooth": 8}
       },
       {
         "id": 2,

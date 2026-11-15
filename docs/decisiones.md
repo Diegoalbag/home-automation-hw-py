@@ -1,6 +1,6 @@
 # Registro de decisiones
 
-Decisiones de diseño del proyecto Casa Domótica. Cada entrada indica fecha, contexto, decisión, consecuencias y reversibilidad. El plan 01-04 agrega `DEC-07`.
+Decisiones de diseño del proyecto Casa Domótica. Cada entrada indica fecha, contexto, decisión, consecuencias y reversibilidad. Los planes 01-04 y 01-05 agregan `DEC-07` (placa ESP8266) y `DEC-08` (firewall de macOS).
 
 ## DEC-01 Maqueta ya impresa por el usuario (D-01)
 
@@ -50,3 +50,25 @@ Decisiones de diseño del proyecto Casa Domótica. Cada entrada indica fecha, co
 - **Decisión:** `except Exception` más una ventana segura de 1,5 s al arrancar, sin watchdog en la fase 1.
 - **Consecuencias:** un error del programa sigue reiniciando la placa, y Ctrl-C desde mpremote siempre interrumpe el bucle, así que la placa nunca queda bloqueada.
 - **Reversibilidad:** reversible.
+
+## DEC-07 Placa ESP8266 en lugar de ESP32
+
+- **Fecha:** 2026-11-15
+- **Contexto:** la placa conectada es un ESP8266EX con 4 MB de flash y puente CP2102 (sondas de RESEARCH, sección 1), no un ESP32. El usuario decidió adaptar el proyecto a esa placa.
+- **Decisión:** imagen estándar `ESP8266_GENERIC-20260824-v1.29.0.bin` en el offset 0x0 (no las variantes de 1M/512K, que quitan asyncio). Un solo canal analógico, `ADC(0)` (pin A0), sin atenuación. Compilador confirmado por el usuario en la tarea 1 del plan 01-04, antes de compilar o instalar nada:
+  - Ruta c (predeterminada y recomendada, la única que cumple la restricción «sin cadena de compilación»): sin compilador, los módulos van como `.py` y la prueba de memoria de 5 minutos del plan 01-05 decide. Si falla, se vuelve a esta decisión para elegir una excepción explícita (ruta a o b) y después recortar los diagnósticos de `app.py`.
+  - Excepciones explícitas a la restricción, solo si el usuario las nombra: ruta a = mpy-cross v1.29.0 compilado desde la etiqueta oficial; ruta b = rueda `mpy-cross==1.29.0.post2` de PyPI instalada con `uv tool` fuera del proyecto tras la verificación del usuario (la auditoría la calificó de sospechosa).
+  - Elegida: respuesta del usuario «c». Líneas literales de `firmware/bin/mpy-cross.txt`: `ruta=c` y `compilador=ninguno`.
+  - Desviación: la restricción del proyecto «sin cadena de compilación» (`.claude/CLAUDE.md`) se mantiene. En la ruta c no hay desviación, no se clonó, compiló ni instaló nada. Las rutas a y b habrían usado un compilador nativo como herramienta de desarrollo y solo el bytecode llegaría a la placa.
+  - `SHIP` en `tools/device.py` vale `py` en la ruta c (predeterminada) y `mpy` en las rutas a y b. El despliegue borra los archivos del otro formato con el mismo nombre para que no tapen a los nuevos (el importador prefiere `.py` sobre `.mpy`). No existe `test_compile_emits_mpy_v6`, porque no puede pasar sin compilador.
+  - Punto de acceso de fábrica apagado antes de unirse a la red y nombre de host igual al id del dispositivo. CPU a 160 MHz. Sin watchdog en la fase 1 (su tiempo es fijo, 5 s, y reiniciaría la placa tras cualquier Ctrl-C de mpremote). Id del dispositivo `casa-sala`, neutro respecto del chip. `httpmini` conserva `max_resp` 4096, porque las respuestas de la fase 1 miden menos de 200 bytes.
+- **Consecuencias:**
+  - Como máximo un sensor analógico por placa.
+  - Con las reglas de `firmware/pins.py` del plan 01-05 (`GPIO_OK` = 4, 5, 12, 13, 14; `AVOID` incluye GPIO15/D8 y GPIO16/D0) y con GPIO 5, 12, 13 y 14 ocupados por la luz, el HC-SR04 y el PIR, queda una sola salida libre, D2 (GPIO4): como máximo dos canales de luz en esta placa. Usar D8 o D0 exigiría una decisión nueva que cambie esas reglas.
+  - Los pines siguen el mapa de RESEARCH sección 3 una vez confirmadas las etiquetas de la placa (plan 01-05).
+  - La base de datos `casa` conserva el id anterior porque la semilla no reescribe una Sala que ya existe, así que el plan 01-05 la vuelve a sembrar con `uv run python -m backend.app.seed --reset` justo después de generar el token, y una consulta comprueba que su único dispositivo es `casa-sala` con el hash del token nuevo.
+  - El diagrama de conexiones no puede salir de Wokwi (no tiene ESP8266) y se hará desde la tabla de pines.
+  - «ESP32» en los requisitos, la hoja de ruta y los registros anteriores (DEC-04, `docs/pruebas/01-01.md` a `01-03.md`) se lee como «la placa del proyecto»; esos registros conservan el id anterior porque documentan lo ejecutado en su fecha.
+  - `.claude/CLAUDE.md` queda desactualizado hasta que el usuario lo regenere.
+- **Evidencia:** la ruta del compilador copiada en esta entrada, `docs/evidence/01-04-pytest.txt`, y en el plan 01-05 `chip-id.txt` y `flash.txt`.
+- **Reversibilidad:** costly (mapa de pines, límite de un sensor analógico, imagen y herramienta de compilación).
