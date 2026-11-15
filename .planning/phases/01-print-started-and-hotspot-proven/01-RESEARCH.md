@@ -895,3 +895,297 @@ Wave 0 gaps (all new): `pyproject.toml` + pins, `tests/`, `shared/engine_cases.p
 
 **Research date:** 2026-11-14
 **Valid until:** about 7 days for package versions (FastAPI released a patch the day before); the MicroPython 1.29.0 source facts are stable for the project's lifetime.
+
+---
+
+## ESP8266 Addendum (2026-11-15) — supersedes ESP32-specific guidance
+
+**Researched:** 2026-11-15 | **Scope:** the remaining Phase 1 work (plans 01-04 and 01-05, to be replanned) after the board turned out to be an ESP8266 | **Confidence:** HIGH for port facts read from the MicroPython v1.29.0 source and for the local probes; MEDIUM for memory and timing numbers (no MicroPython has run on the board yet).
+
+Tag legend as above. Upstream source citations are `[VERIFIED: micropython v1.29.0 <path>:<lines>]` = file fetched from `raw.githubusercontent.com/micropython/micropython/v1.29.0/` and read this session. Local probes are `[VERIFIED: local probe]` with the output pasted.
+
+### Superseded statements
+
+Everything above this heading stays as history. These ESP32-specific statements no longer hold (line numbers refer to this file; `CLAUDE.md` = `.claude/CLAUDE.md` Technology Stack):
+
+| # | Statement that no longer holds | Replaced by |
+|---|--------------------------------|-------------|
+| S1 | L4, L54-55, L77 and all "ESP32" wording: the board is an ESP32 | The board is an ESP8266EX with 4 MB flash (probe below) |
+| S2 | L17 (D-03), L66, CLAUDE.md: "LDR on ADC1 pins GPIO 32-39; ADC2 raises while Wi-Fi is on" | One analog input only: `ADC(0)` / pin `A0`. No ADC1/ADC2 split exists |
+| S3 | L21 (D-07), L784-788 (Open Q1), A4 L774: "variant unconfirmed, ADC1 follows chip-id" | Resolved: chip type `ESP8266EX`. The chip-id-first order and `pins.py` digest check stay (D-07 is about evidence order) |
+| S4 | L105, CLAUDE.md, 01-04 Step 4: image `ESP32_GENERIC-20260824-v1.29.0.bin`, offset `0x1000` | `ESP8266_GENERIC-20260824-v1.29.0.bin`, offset `0x0` |
+| S5 | L552-562 pin table (34/27/25/26/23), the AVOID tuple, "16/17 are flash pins" | ESP8266 map and rules in section 3 |
+| S6 | L566-604 `Adc` shape: `ADC(Pin(pin), atten=ADC.ATTN_11DB)`; L604 "`read_u16()` on ESP32 is raw << (16 - bits)..." | `ADC(0)` only, no attenuation; `read_u16()` is `value * 65535 / 1024` (section 2) |
+| S7 | L352, `docs/contract.md:85`, `shared/sala_config.json` param `"atten": "11db"` | `atten` has no meaning on ESP8266; ignore or drop it |
+| S8 | L496-497 `ports/esp32/modsocket.c`, `network_wlan.c`, `reconnects`, mDNS-in-modsocket facts; L653 "`reconnects` retries forever" | ESP8266 uses `extmod/modlwip.c` and `ports/esp8266/network_wlan.c`; there is no `reconnects` option (section 5) |
+| S9 | L772 (A2): "sys.path includes `''` and `/lib`" is `[ASSUMED]` | Resolved: `/lib` and `/` are appended at boot, so root-level `engine.py` imports work (section 4) |
+| S10 | L380 example `"heap_free":81234` and the implicit "plenty of RAM" | The whole MicroPython heap is 38 KB; steady-state free heap will be in the teens of KB (section 4) |
+| S11 | CLAUDE.md: Wokwi "ESP32 DevKit" connection diagram | Wokwi lists no ESP8266 board `[CITED: docs.wokwi.com/getting-started/supported-hardware]`; draw the wiring diagram another way (pin table is mandatory anyway) |
+| S12 | `esp32-01` as device id everywhere (example config, seed, tests, contract, 01-04 greps) | Misleading for a graded document; recommend a neutral id such as `esp8266-01` (section 9) |
+| S13 | L817 Environment: "ESP32 board not attached" | An ESP8266 board IS attached on `/dev/cu.usbserial-0001` (section 1) |
+| S14 | 01-04 truth "ESP32 runs MicroPython (1, 29, 0)" and plan text "ESP32-S2/S3/C3 re-derive" | Same check on the ESP8266; the S2/S3/C3 branch is dead |
+
+**Unchanged and still valid:** single-precision floats (A8, now `[VERIFIED]`), asyncio streams + `wait_for` design, HTTP/1.0 helper, config-as-data, the engine, 2.4 GHz-only radio, IP-literal backend host, D-04/D-05/D-06 wiring intent.
+
+### 1. What the attached board is (local probes, read-only, nothing written to `docs/evidence/`)
+
+`[VERIFIED: local probe]` `ls /dev/cu.*` lists `/dev/cu.usbserial-0001`; `system_profiler SPUSBDataType` prints `/dev/cu.usbserial-0001 0001 10c4:ea60 Silicon Labs CP2102 USB to UART Bridge Controller`. macOS 26 (Darwin 25.5.0) enumerates it without a vendor driver.
+
+`[VERIFIED: local probe]` `.venv/bin/esptool --port /dev/cu.usbserial-0001 chip-id` (esptool v5.6.0):
+```
+Detecting chip type... ESP8266
+Connected to ESP8266 on /dev/cu.usbserial-0001:
+Chip type:          ESP8266EX
+Features:           Wi-Fi, 160MHz
+Crystal frequency:  26MHz
+```
+followed by `MAC:`, the stub-flasher lines, `Chip ID: 0x<8 hex digits>` and `Hard resetting via RTS pin...`. `[VERIFIED: local probe]` `esptool flash-id` printed `Manufacturer: ef`, `Device: 4016`, `Detected flash size: 4MB`.
+
+Consequences: `VARIANT = "ESP8266EX"` appears verbatim in the real chip-id output, and 01-04's `grep -Eqi 'chip (type|is)'` still matches `Chip type:`. A 4 MB chip means the **standard** `ESP8266_GENERIC` image (2 MiB+) applies. Auto-reset over DTR/RTS works (esptool connected on the first try), so no BOOT-button dance is expected.
+
+`[VERIFIED: local probe]` `mpremote connect /dev/cu.usbserial-0001 exec ...` failed with `could not enter raw repl` while the serial stream showed log lines like `WIF: Connect failed as AP cannot be reached`: the board currently runs **some other firmware** (log style looks like Tasmota `[ASSUMED]`) that holds Wi-Fi credentials in flash. 01-04 must add a gate: tell the user that `erase-flash` wipes it, then proceed. The two probes above reset the board via RTS but wrote no flash.
+
+D-07 order: these probes are research only. The executor must still run `esptool chip-id` as the first automated step of the replanned 01-04 and write `docs/evidence/chip-id.txt` itself.
+
+### 2. Flashing MicroPython 1.29.0 on ESP8266 (question 1)
+
+`[VERIFIED: https://micropython.org/download/ESP8266_GENERIC/ fetched this session]` Latest stable is **v1.29.0 (2026-08-24)**. Files, verbatim: `ESP8266_GENERIC-20260824-v1.29.0.bin` (standard, 2 MiB+ flash), `ESP8266_GENERIC-FLASH_512K-20260824-v1.29.0.bin`, `ESP8266_GENERIC-FLASH_1M-20260824-v1.29.0.bin`, `ESP8266_GENERIC-FLASH_2M_ROMFS-20260824-v1.29.0.bin`. Previews `v1.30.0-preview.*` exist (2026-11-06 newest): do not use.
+
+- **Use the standard file.** The 1M build "removes asyncio and FAT-filesystem support" `[VERIFIED: ports/esp8266/boards/ESP8266_GENERIC/board.md]`; mechanism: `mpconfigvariant_FLASH_1M.mk` has `# Note: Implicitly uses the port manifest.`, while the default `mpconfigvariant.mk` has `FROZEN_MANIFEST ?= $(BOARD_DIR)/manifest_2MiB.py` and `manifest_2MiB.py` has `include("$(MPY_DIR)/extmod/asyncio")`. The 512K build also sets `#define MICROPY_PY_ASYNCIO (0)` (`mpconfigboard.h:41`) and `#define MICROPY_PY_FSTRINGS (0)`. The 4 MB board is safe; a 1 MB ESP-01-class board would not run this firmware at all.
+- **Download** `https://micropython.org/resources/firmware/ESP8266_GENERIC-20260824-v1.29.0.bin` `[VERIFIED: local probe]` fetched: 643424 bytes, sha256 `94bfdf94a6c48ac5dfe79203577baad61a58c2525cc39a010b934a6666d4c551` (the plan records its own hash). `esptool image-info` shows header `Flash size: 1MB`, `Flash mode: QIO`, so the flash-size flag is **mandatory**: `[CITED: docs.micropython.org/en/latest/esp8266/tutorial/intro.html]` "The `--flash_size` option in the commands above is mandatory. Omitting it will lead to a corrupted firmware." The same page says `-fm dout` is the most compatible fallback.
+- **Commands (esptool 5.6.0, hyphenated).** `[VERIFIED: local probe]` argument parsing of both lines was exercised against a nonexistent port and reached the port-open stage; flags come from `esptool write-flash --help` (`--flash-mode/-fm [keep|qio|qout|dio|dout]`, `--flash-size/-fs [detect|keep|...]`, `--erase-all/-e`):
+```bash
+uv run esptool --port /dev/cu.usbserial-0001 erase-flash
+uv run esptool --port /dev/cu.usbserial-0001 --baud 460800 write-flash --flash-mode dio --flash-size detect 0x0 firmware/bin/ESP8266_GENERIC-20260824-v1.29.0.bin
+```
+  Offset is `0x0` (MicroPython's Makefile deploy target uses `write_flash --flash_size=$(FLASH_SIZE) --flash_mode=$(FLASH_MODE) 0 $<` `[VERIFIED: ports/esp8266/Makefile:199]`). `dio` is `[ASSUMED]` safe for the Winbond W25Q32-class part (`ef:4016`); fall back to `-fm dout` and `--baud 115200` if the first boot loops. `--chip esp8266` is optional (auto-detect worked). The underscore spellings (`write_flash`, `--flash_size`) still parse in 5.6.0 `[VERIFIED: local probe]`, the micropython.org tutorial still prints them.
+- **First boot** formats a filesystem and creates the AP `MicroPython-<mac hex>` with key `micropythoN` `[VERIFIED: ports/esp8266/modules/inisetup.py:6-11]`: `ap_if.config(ssid=ssid, security=network.AUTH_WPA_WPA2_PSK, key=b"micropythoN")`. See section 5 (disable it).
+- Boards with more than 4 MB flash need an extra `esp_init_data` write `[CITED: intro.html]`; this board has exactly 4 MB, so not needed.
+- `esptool chip-id` keeps working as D-07 evidence, but also record `flash-id` (4 MB) in a separate `docs/evidence/flash-id.txt` so `chip-id.txt` stays "only the esptool chip-id output".
+
+### 3. ADC, pins and drivers (questions 2 and 3)
+
+**ADC** `[VERIFIED: ports/esp8266/machine_adc.c:62-74]`:
+```
+        case 0:
+...
+            mp_raise_msg_varg(&mp_type_ValueError, MP_ERROR_TEXT("ADC(%d) doesn't exist"), chn);
+...
+    return value * 65535 / 1024;
+```
+and `:32` `// The ADC class doesn't have any constants for this port.` Case 1 is the VDD33 reader (not needed). `ADC(0)` takes exactly one integer argument (`mp_arg_check_num(n_args, n_kw, 1, 1, false)`), so `ADC(Pin(n), atten=...)` raises and `ADC.ATTN_*` do not exist. `read()` returns 0-1024 and `read_u16()` exists, scaled to 0-65535 in steps of about 64 (10-bit converter) `[CITED: docs.micropython.org/en/latest/esp8266/tutorial/adc.html: "between 0 (for 0.0 volts) and 1024 (for 1.0 volts)"]`.
+
+**Input range:** bare module/chip input is 0-1.0 V and "can only tolerate a maximum of 1.0 volts" `[CITED: adc.html]`. NodeMCU/Wemos-class boards put a 220 kOhm / 100 kOhm divider in front of `A0` (about 3.2 V full scale, 320 kOhm load) `[CITED: web search results: NodeMCU DevKit v1.0 schematic R13 220k / R14 100k, Tasmota docs, Random Nerd Tutorials "0 to 3.3V because these boards contain an internal voltage divider"]`. Whether THIS board has the divider is `[ASSUMED]` (CP2102 + 4 MB + 26 MHz suggests a NodeMCU-Amica-style board). **Safe discriminating test (cannot exceed 1 V on either type):** 3V3 - 10 kOhm - node - 3.9 kOhm - GND (node about 0.93 V) into A0, then `ADC(0).read()`: about 290 means divider present, about 940 means bare. Do this before wiring the LDR.
+
+**LDR divider (keeps the ESP32 shape):** with the on-board divider, `3V3 - LDR - node - 10 kOhm - GND`, node to A0, is unchanged and brighter still reads higher; full scale (65535) is about 3.2 V at the node, similar to the ESP32 11 dB range, so the placeholder numbers (threshold 16000, hyst 4000, deadband 500) stay the right order of magnitude `[ASSUMED]`. Without the on-board divider the node must stay at or below 1 V (add a series/divider stage). Keep the node impedance low (10 kOhm class) because the ESP8266 ADC input is not buffered `[ASSUMED]`; keep `oversample: 16` and the moving average because Wi-Fi activity adds noise `[ASSUMED]`.
+
+**One analog input = one analog sensor.** The sensor list (LDR analog, PIR digital, HC-SR04 digital, D-03) uses exactly the single channel, so nothing is lost. A second analog sensor (second LDR, gas, soil) would need an external ADC (I2C ADS1115 would take D1/D2 = GPIO5/4); out of scope. DHT stays possible on any non-16 pin (`dht` is frozen: `require("dht")` in `ports/esp8266/boards/manifest.py`; `MICROPY_PY_MACHINE_DHT_READINTO (1)`).
+
+**Pins** `[CITED: docs.micropython.org/en/latest/esp8266/quickref.html]` "Available pins are: 0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16, which correspond to the actual GPIO pin numbers of ESP8266 chip." `Pin(n)` takes the GPIO number, never a `Dn` alias. `[CITED: docs.micropython.org/en/latest/esp8266/tutorial/pins.html]` "GPIO16 has no pull-up mode." and "All pins except number 16 can be configured to trigger a hard interrupt"; source: `Pin(16) doesn't support pull` (`machine_pin.c:290`), `pin does not have IRQ capabilities` (`machine_pin.c:397`); `PWM can be enabled on all pins except Pin(16)` `[CITED: quickref]`. `machine.time_pulse_us` exists (`#define MICROPY_PY_MACHINE_PULSE (1)`, `mpconfigport.h:78`; returns -2/-1 on timeout, same contract as the ESP32 driver; the loop is pure polling with no `ets_loop_iter`, fine for the 12 ms cap). `Pin(..., Pin.OUT, value=0)` is supported (`value` keyword in `machine_pin.c` init args). `dht` module is available.
+
+NodeMCU label to GPIO `[CITED: randomnerdtutorials.com/esp8266-pinout-reference-gpios]`: D0=16, D1=5, D2=4, D3=0, D4=2, D5=14, D6=12, D7=13, D8=15, TX=1, RX=3. Boot behaviour from the same page: GPIO0 "boot fails if pulled LOW" (FLASH button), GPIO2 HIGH at boot / "boot fails if pulled LOW" (on-board LED), GPIO15 "Boot fails if pulled HIGH", GPIO16 HIGH at boot, GPIO1/3 are the USB-serial UART (debug output at boot), GPIO4/5 "the most safe". GPIOs 6-11 are the flash bus (9 and 10 appear in `pyb_pin_obj` but belong to the flash interface) `[CITED: general.html "pins used to connect SPI flash are not exposed"]`; never use them.
+
+**Proposed pin map** `[ASSUMED]` until the user confirms the silkscreen (`D1`, `D5`... labels) on the actual board:
+
+| Signal | Board label | GPIO (`Pin(n)`) | Why |
+|--------|-------------|-----------------|-----|
+| LDR divider node | A0 | `ADC(0)`, config `pin: 0` = ADC channel, not a GPIO | the only analog input |
+| PIR HC-SR501 OUT (3.3 V logic) | D7 | 13 | plain input, no boot role; NOT D8 (the PIR output can be HIGH at power-up and GPIO15 must be LOW at boot) |
+| HC-SR04 TRIG | D6 | 12 | plain output, no boot role |
+| HC-SR04 ECHO via 1 kOhm / 2 kOhm divider | D5 | 14 | plain input; ESP8266 GPIOs are not 5 V tolerant, divider stays mandatory (D-05) |
+| Light 1 (Sala), GPIO -> 1 kOhm -> NPN base / logic MOSFET gate with 100 kOhm pull-down | D1 | 5 | "most safe" pin, low at boot, so the light stays off while booting |
+
+Rules for `pins.py`/`test_pins.py`: `ADC_CHANNELS = (0,)` replaces `ADC1`; the LDR is checked against it and excluded from the GPIO-uniqueness check; `AVOID = (0, 1, 2, 3, 6, 7, 8, 9, 10, 11, 15, 16)`; `GPIO_OK = (4, 5, 12, 13, 14)` (the five chosen pins plus D2/GPIO4 spare); optional `DLABEL = {5: "D1", 12: "D6", 13: "D7", 14: "D5"}` for the wiring notes.
+
+**How many LEDs / rooms fit.** Digital capacity after the four fixed signals above: free "clean" GPIO is D2 (GPIO4); usable with care: D8 (GPIO15, output to a transistor base with pull-down is actually the ideal case because it must be LOW at boot), D0 (GPIO16, output only, no PWM, reads HIGH at boot so the driver blinks once unless active-low). Avoid D3 (GPIO0) and D4 (GPIO2) for drivers with pull-downs (boot-mode pins), and TX/RX. So at most about 3 additional light channels (4 lights total), and no second analog sensor. The project is a single room with one light channel (D-06), so there is slack; any future multi-room design is bounded by this and by one LDR for the whole board. PWM dimming is possible on every output except GPIO16 with one shared frequency 1-1000 Hz, duty 0-1023 `[CITED: quickref]`; not needed now. Optional free status LED: the on-board LED on GPIO2 is active-low `[ASSUMED]`.
+
+**Power:** ESP8266 Wi-Fi TX bursts and a 5 V PIR/HC-SR04/LED stage share the USB 5 V; use a decent cable/charger and common ground; brown-outs look like random resets `[ASSUMED]`.
+
+### 4. Memory and code size (question 4)
+
+- Heap: `static char heap[38 * 1024];` `[VERIFIED: ports/esp8266/main.c:49]`. `_boot.py` sets `gc.threshold((gc.mem_free() + gc.mem_alloc()) // 4)` `[VERIFIED: ports/esp8266/modules/_boot.py:3]`, so a collection triggers after roughly a quarter of the heap (about 9 KB) is allocated. Free heap right after boot is about 35 KB `[CITED: forum.micropython.org search result, "about 35 KB at startup" on v1.20.0]`; docs just say RAM is "very modest" `[CITED: esp8266/general.html]`.
+- `sys.path` `[VERIFIED: main.c:114-115]`: `mp_obj_list_append(mp_sys_path, MP_OBJ_NEW_QSTR(MP_QSTR__slash_lib));` then `..._slash_);`, so files copied to `:` (root) import. This resolves A2; keep the `:lib/` fallback out of the plan.
+- Float: `#define MICROPY_FLOAT_IMPL (MICROPY_FLOAT_IMPL_FLOAT)` `[VERIFIED: mpconfigport.h:109]`: single precision, same as ESP32; A8 confirmed.
+- asyncio, `json`, `gc`, `time.ticks_*`, `machine.reset`/`freq`/`WDT`, `network.hostname` all exist in the standard build (asyncio is frozen in flash, so it costs only module-object heap, `[ASSUMED]` 2-4 KB).
+- **Compilation is the real danger.** Source modules are parsed on the device into heap. Measured here with the matching compiler (`mpy-cross` 1.29.0.post2, `MicroPython v1.29.0 on 2026-08-29; mpy-cross emitting mpy v6.3`, `.mpy` header `4d 06 00 1f`, no native arch bytes):
+
+| File | Source bytes | `.mpy` bytes |
+|------|--------------|--------------|
+| `firmware/app.py` | 8123 | 3485 |
+| `firmware/drivers.py` | 2396 | 1197 |
+| `firmware/httpmini.py` | 1803 | 910 |
+| `firmware/net.py` | 1401 | 622 |
+| `firmware/main.py` | 477 | 244 |
+| `shared/engine.py` | 3386 | 1339 |
+| `shared/engine_cases.py` | 10066 | 4442 |
+
+  All seven files compile with the real 1.29.0 compiler: no syntax-level CPython-isms `[VERIFIED: local probe]`. Runtime APIs are covered in section 9. Resident bytecode is roughly the `.mpy` size plus object overhead, so the firmware (about 7.8 KB of `.mpy`) is estimated at 9-12 KB of heap, plus config JSON about 4-5 KB parsed, plus tasks/buffers 3-5 KB, plus asyncio 2-4 KB: about 18-26 KB of 38 KB `[ASSUMED]`. Importing `app.py` from source needs an additional transient parse tree and bytecode buffers on top of the resident code and could `MemoryError` before the loop even starts `[ASSUMED]`; `engine_cases.py` (10 KB source) is the highest risk for the on-device test.
+- **Recommendation (prescriptive): precompile, do not freeze.** Compile every module except `main.py` (and `device_config.json`/`sala_config.json`) with `mpy-cross` 1.29.0, copy the `.mpy` files, and never leave a same-named `.py` next to them: the importer tries `.py` first and falls back to `.mpy` `[VERIFIED: py/builtinimport.c:78-92]`. No `-march` flag (bytecode only, arch-independent); `-s <name>` avoids embedding the laptop path (the default embeds `/Users/...`). Freezing needs a custom firmware build with the Xtensa toolchain: not worth the schedule risk.
+- `mpy-cross` source of truth: the official route is building `mpy-cross/` from the MicroPython v1.29.0 tag (`make -C mpy-cross`; Xcode CLT, `make`, `clang` are present `[VERIFIED: local probe]`). The PyPI wheel `mpy-cross==1.29.0.post2` (alelec, gitlab.com/alelec/mpy_cross) worked in a scratch venv outside the repo and reports the right version, but the legitimacy seam rates it `SUS` (see audit): gate it with `checkpoint:human-verify`, or build from the official tag.
+- **Memory gate for the spike:** print `gc.mem_free()` after `gc.collect()` after each import and after the first successful sync; require at least 10 KB free in steady state and no `MemoryError` over 5 minutes `[ASSUMED threshold, tune with the first measurement]`. Add `gc.collect()` at the end of every sync iteration (today only the failure path does it) to keep the pause short and the heap unfragmented.
+- Payload/config sizes: the sync body is about 0.5 KB JSON; `json.dumps(...).encode()` plus the header concat make about three transient copies, fine. The config document is 1375 bytes now; keep the Phase 2 document at or below about 2 KB (parsed form is several times larger) and lower `httpmini` `max_resp` from 4096 to 2048-3072 and the read chunk to 256 so a response never needs a multi-KB contiguous `bytes` `[ASSUMED]`.
+
+### 5. Wi-Fi on ESP8266 (question 5)
+
+- 2.4 GHz only, same as ESP32. WPA3 is the risk: iPhone 12 and later default the hotspot to WPA3 and "Maximize Compatibility" falls back to WPA2/2.4 GHz `[CITED: support.apple.com personal hotspot guide as returned by search]`; one ESP8266 forum thread reports the board only connected after turning Maximize Compatibility on `[CITED: esp8266.com/viewtopic.php?p=95916]`. ESP8266 WPA3 support: `[ASSUMED]` none. Android hotspot: set WPA2-Personal and 2.4 GHz.
+- No `reconnects` option: `esp_config` accepts `mac, ssid/essid, hidden, authmode, key/password, channel, hostname/dhcp_hostname, protocol, txpower, pm`, anything else hits `mp_raise_ValueError(MP_ERROR_TEXT("unknown config param"))` `[VERIFIED: ports/esp8266/network_wlan.c:556-624,705]`. The existing code never passes `reconnects`, so nothing breaks; Phase 2 "reconnect" must use `isconnected()` polling plus `connect()` again (the SDK auto-reconnect behaviour is `[ASSUMED]`: SDK default reconnect policy and stored station config, not exposed by MicroPython; the tutorial page is silent on it).
+- `wlan.config(pm=network.WLAN.PM_NONE)` is valid: `{ MP_ROM_QSTR(MP_QSTR_PM_NONE), MP_ROM_INT(NONE_SLEEP_T) }`, `PM_PERFORMANCE` = `MODEM_SLEEP_T`, `PM_POWERSAVE` = `LIGHT_SLEEP_T` `[VERIFIED: network_wlan.c:730-732]`; `pm` config handled at `:619-620`. Keep it (modem-sleep is the SDK default `[ASSUMED]`).
+- `status()` codes: `STAT_IDLE, STAT_CONNECTING, STAT_WRONG_PASSWORD, STAT_NO_AP_FOUND, STAT_CONNECT_FAIL, STAT_GOT_IP` exist `[VERIFIED: modnetwork_globals.h via fetch]`; `isconnected()` is true only for `STATION_GOT_IP` `[VERIFIED: network_wlan.c:292-303]`. `connect(ssid, key)` positional works (`esp_connect` allowed args). `connect()` calls `wifi_station_set_config` (SDK persists it to flash, so each retry may write flash `[ASSUMED]`): keep retries modest (the current 15 s per network is acceptable for a one-week demo).
+- **Disable the AP interface** at the start of `net.connect_known`: `network.WLAN(network.AP_IF).active(False)`. The AP starts active on a fresh install `[CITED: esp8266/tutorial/network_basics.html: "Upon a fresh install the ESP8266 is configured in access point mode"; disable with ap_if.active(False)]` with the public password above (an open door on the demo network) and costs power and heap `[ASSUMED]`. Also set a recognisable DHCP name with `network.hostname("casa-sala")` (default `mpy-esp8266`, `mpconfigport.h:91`) so the hotspot client list identifies the board; this helps the MAQ-04 evidence.
+- `wlan.scan()` busy-loops `ets_loop_iter()` until done (`network_wlan.c:263-286`): not a CPU hang, but still blocks the asyncio loop for the scan duration; keep avoiding it in steady state.
+- Hotspot pitfalls unchanged from the ESP32 text (client isolation, firewall, DHCP subnet), plus: after flashing, the first boot sometimes needs a real RST/USB re-plug before Wi-Fi works `[ASSUMED]`; the planned true USB power cycles cover this.
+
+### 6. asyncio and sockets on ESP8266 (question 6)
+
+- asyncio is in the standard image only (section 2); `asyncio/__init__.py`, `core.py`, `stream.py`, `funcs.py` are the same `extmod/` sources as on the ESP32, so `sleep_ms`, `gather`, `wait_for`, `open_connection`, `run` behave the same at the Python level.
+- The socket layer differs: `extmod/modlwip.c` instead of the ESP-IDF BSD sockets. `[VERIFIED: extmod/modlwip.c:1197-1260]` a non-blocking `connect()` (timeout 0) raises `MP_EINPROGRESS` after starting `tcp_connect`, which is exactly what `open_connection` swallows (`stream.py:99-109`: `except OSError as er: if er.errno != EINPROGRESS: raise er`). `[VERIFIED: modlwip.c:1719]` `{ MP_ROM_QSTR(MP_QSTR___del__), MP_ROM_PTR(&mp_stream_close_obj) }`, so a socket abandoned by a cancelled `wait_for` is closed on garbage collection: the existing `gc.collect()` on the failure path is the right mitigation. `open_connection` still has `socket.getaddrinfo(...)  # TODO this is blocking!` (`stream.py:103`); with an IP literal it does not resolve names `[ASSUMED]`.
+- Refused/black-holed behaviour (the 01-04 outage tests) is `[ASSUMED]` equivalent: refused ends in an `OSError` (errno may differ from ESP32, the code catches `Exception`), black-hole ends in `asyncio.TimeoutError` from `wait_for`.
+- lwIP on the SDK has a small fixed pool of TCP control blocks `[ASSUMED]`; the current design (one short HTTP/1.0 request at a time, closed every cycle) respects that. Do not add concurrent requests; do not shorten `sync_ms` below about 1000 ms.
+
+### 7. USB-serial and mpremote on macOS 26 (question 7)
+
+`[VERIFIED: local probe]` CP2102 (`10c4:ea60`) works with no driver install; path `/dev/cu.usbserial-0001` (the existing 01-04 glob `/dev/cu.usbserial-*` already matches; CH340 boards would appear as `/dev/cu.wchusbserial*` `[ASSUMED]`). Pass it explicitly (`--port` for esptool, `MPREMOTE_PORT` or `connect` for mpremote) because `/dev/cu.debug-console` and the Bluetooth port also exist. mpremote 1.29.0 clears DTR/RTS on connect to avoid spurious Espressif resets `[VERIFIED: .venv/.../mpremote/transport_serial.py:75-85]`. mpremote `exec` and `fs cp` work over the UART REPL at 115200 baud, so deploys are slower than on ESP32-USB boards; precompiled `.mpy` files halve the bytes `[ASSUMED]`. The USB UART is GPIO1/GPIO3, shared with the REPL: never use them, and `print()` output costs UART time (about 10 ms per 120-character line, negligible).
+
+### 8. Watchdog and blocking calls (question 8)
+
+- Pure-Python loops are safe: the VM calls `ets_loop_iter()` every 10 jumps/returns (`MICROPY_VM_HOOK_COUNT (10)`, `MICROPY_INTERNAL_EVENT_HOOK`) `[VERIFIED: mpconfigport.h:128-147]`, which also services the SDK soft watchdog. A long C call is the only trigger: `time_pulse_us` is capped at 12 ms in `drivers.py`, `time.sleep_us(10)` is trivial. Soft-WDT timeout is about 3 s `[ASSUMED]`.
+- `machine.WDT()` exists but the timeout is fixed: `if (timeout_ms != 5000) mp_raise_ValueError(NULL);` and creating it sets `ets_loop_dont_feed_sw_wdt = 1`, so from then on you must call `feed()` yourself `[VERIFIED: machine_wdt.c]`. **Recommendation: do not enable it in Phase 1.** A development session that interrupts the app with Ctrl-C (mpremote `exec`) would reset the board 5 s later. Consider it for the Phase 2 defense build only.
+- DNS/connect: IP literal, non-blocking connect, `wait_for` 3 s: none of them can starve the WDT. Deep sleep is not needed (GPIO16 would be its wake pin).
+- `machine.freq(160000000)` is allowed (`frequency can only be either 80Mhz or 160MHz`, `modmachine.c:69`); setting it first thing in `main.py` roughly halves GC and JSON pauses `[ASSUMED]`; recommended, one line, measured by `gap_max`.
+
+### 9. Delta list: KEEP / CHANGE / DROP (question 9)
+
+**Existing files**
+
+| File | Verdict | What |
+|------|---------|------|
+| `firmware/drivers.py` | **CHANGE (breaks at import)** | `drivers.py:7-12` builds `_ATTEN = {"0db": ADC.ATTN_0DB, ...}` at import, and `:19` is `self.a = ADC(Pin(pin), atten=_ATTEN[atten])`; neither exists on ESP8266. Replace by `self.a = ADC(0)`; keep `read_u16()` (same 0-65535 units, config thresholds keep their meaning), keep the oversample loop; accept and ignore `pin`/`atten`. `Digital` and `Hcsr04` stay unchanged (`Pin(..., value=0)`, `time_pulse_us`, `time.sleep_us` all exist). Header comment ESP32 -> ESP8266 |
+| `firmware/net.py` | KEEP + small CHANGE | Valid as is (`config(pm=PM_NONE)`, `connect`, `status`, `ifconfig`). Add AP off + `network.hostname(...)`; comment "ESP32" |
+| `firmware/app.py` | KEEP + small CHANGE | Structure, `now_ms`, `sleep_ms`, loops, `gc` unchanged. Add `gc.collect()` after each sync iteration; deploy as `.mpy`; header comment. `build()` already raises a clear error when a pin is null: the adc sensor must carry `pin: 0` (not null) |
+| `firmware/httpmini.py` | KEEP | Optional: `max_resp` 2048-3072 and `read(256)` for heap |
+| `firmware/main.py` | KEEP + optional CHANGE | Boot guard (DEC-06) unchanged; optionally `machine.freq(160000000)` before `import app`. Stays a `.py` |
+| `firmware/device_config.example.json` | CHANGE | `device_id` `esp32-01` -> neutral id; rest unchanged |
+| `shared/engine.py` | KEEP | Portable, compiles with mpy-cross 1.29.0; nothing ESP-specific |
+| `shared/engine_cases.py` | KEEP | Run it on the board from its `.mpy`; line-1 comment mentions ESP32 (cosmetic) |
+| `shared/sala_config.json` | CHANGE (values only) | adc sensor `pin: 0` (ADC channel); drop `"atten": "11db"` from the adc params; PIR/HC-SR04/light pins from the table in section 3; thresholds stay until calibration |
+| `docs/contract.md` | CHANGE | `pin` semantics (`:76`, `:117`: GPIO, or ADC channel for the `adc` driver), `atten` row (`:85`) says "ignored on ESP8266", `esp32-01` examples (`:167`, `:221` area) |
+| `tools/device.py` | CHANGE | `DEPLOY_FILES` become compiled `.mpy` (plus `main.py` and configs as is) and `deploy` must remove stale same-named `.py` on the device; docstring/description "ESP32"; `ENGINE_CASES_CODE` unchanged (imports `engine_cases` from `.mpy`); `mpremote_base` unchanged; `tests/test_device_tool.py` follows |
+| `tests/test_firmware_loop.py` | CHANGE | Fake `ADC` (`:288-291` defines `ATTN_*`, accepts `*a, **k`) should model the real contract: one int arg, no constants; assert the driver calls `ADC(0)`. `device_id` literal |
+| `backend/app/seed.py:26`, `tests/test_models.py:145` | CHANGE (only if the id is renamed) | `DEVICE_NAME = "esp32-01"` and the assertion; plan the rename as one atomic step |
+| `backend/app/models.py` | KEEP | `pin: Mapped[int | None]` holds channel 0 fine |
+| `.claude/CLAUDE.md` Technology Stack | stale | ESP32-flavoured; the user leaves it stale on purpose for the DB change, flag again rather than edit |
+
+**01-04 must_have truths**
+
+| Truth | Verdict |
+|-------|---------|
+| chip-id first, `CHIP_ID_SHA256`, test digest | KEEP; `VARIANT = "ESP8266EX"`; regex `chip (type|is)` still matches; add separate `flash-id.txt` |
+| pins.py: chip's ADC1, no strapping/flash/USB pins, unique, config has no null | CHANGE: LDR must be ADC channel 0; GPIOs from `GPIO_OK`, none in `AVOID`; adc `pin: 0` counts as non-null |
+| ESP32 runs `(1, 29, 0)` and prints `engine cases OK` | CHANGE wording to ESP8266; precompile first (memory); also print `gc.mem_free()` |
+| 3 hard resets -> 3 `GET /ping?dev=esp32-01` 200 from non-loopback IP | KEEP; the `esp32-01` literal in greps follows the id decision |
+| `firewall-state.txt` with reachability | KEEP |
+| uvicorn stopped 20 s: `max_gap_ms < 300`, `net_fail >= 1` | KEEP; 160 MHz + `gc.collect()` per cycle protect the 300 ms budget |
+| blackhole host: failures while `ctl ticks=` rises; one `set-host` restores | KEEP |
+| DEC-07 + full suite | KEEP; add a DEC-08 recording the ESP8266 board decision (standard 4 MB image only, single ADC) |
+| `.env` keeps DB URLs + `DEVICE_TOKEN` | KEEP |
+| Prohibitions (secrets, no loopback as evidence, DEV-01 safety) | KEEP |
+| Task 1 bench setup / Task 2 Step 4 flash commands | CHANGE: ports glob already matches; replace the flash block with section 2; add the "foreign firmware will be erased" gate; A2 and A4 close |
+
+**01-05 must_have truths**
+
+| Truth | Verdict |
+|-------|---------|
+| `calibrate.py` math (`ldr_threshold`, exit 3/4, `apply_ldr`) | KEEP; clamp `hyst` to at least about 4 ADC counts (about 256 in u16 units) because the 10-bit step is 64 `[ASSUMED]` |
+| Board part: `read_ldr` with 11 dB `ADC(Pin(LDR))` | CHANGE to `ADC(0).read_u16()`; the HC-SR04 read via `drivers.Hcsr04` is unchanged |
+| Calibration evidence, calibrated config deployed | KEEP (deploy compiles first) |
+| Gesture (hand + dark, backend stopped), 60 s no-flicker, PIR wave | KEEP; unchanged semantics |
+| 3 true USB power cycles + phone ping from a third IP | KEEP; expect 5-10 s to join Wi-Fi after power-up |
+| Demo clip with user attestation, pytest on calibrated config | KEEP |
+| Wiring text (LDR to a GPIO, ADC1) | CHANGE to labels in section 3 and the A0 divider test |
+
+**Suggested new must_haves for the replan:** (1) the board answers `sys.implementation.version == (1, 29, 0)` and `os.uname().machine` names the ESP8266 `[ASSUMED string]`; (2) the AP interface is inactive after `net.connect_known` (`network.WLAN(network.AP_IF).active()` is `False`); (3) steady-state `gc.mem_free()` is at least 10 KB over 5 minutes with no `MemoryError`; (4) the executor confirmed with the user that the board's existing firmware may be erased before `erase-flash`; (5) the `A0` divider test result is recorded before the LDR is wired.
+
+### ESP8266-specific pitfalls (add to Common Pitfalls)
+
+1. **Import crash from ESP32 API names** (`ADC.ATTN_*`, `ADC(Pin(...))`): fixed by the drivers CHANGE; the laptop fake must model the real API or the test is blind.
+2. **MemoryError compiling from source** and `.py` shadowing `.mpy`: precompile, delete stale `.py` on the device.
+3. **Strapping pins:** GPIO0 LOW = flash mode, GPIO2 must be HIGH, GPIO15 must be LOW at boot. A PIR OUT on D8, a pull-down on D3/D4, or a driver pulling D8 HIGH stops the boot.
+4. **GPIO16** has no pull and no IRQ (`ValueError`/`OSError` from the port), so never use it for the PIR or ECHO.
+5. **ADC over-voltage** on a board without the divider: more than 1 V on A0 can damage it; use the safe test first.
+6. **Default open door:** the factory AP with a published password stays on unless disabled.
+7. **Hotspot security mode:** WPA3 or "Maximize Compatibility" off on iPhone makes the board look "dead".
+8. **WDT enabled during development** resets the board 5 s after Ctrl-C.
+9. **Pre-existing firmware on the board** makes mpremote fail with `could not enter raw repl` until `erase-flash` and re-flash.
+
+### Package Legitimacy Audit (addendum)
+
+Ran `gsd-tools query package-legitimacy check --ecosystem pypi mpy-cross esptool mpremote`:
+
+| Package | Registry | Age | Downloads | Source Repo | Verdict | Disposition |
+|---------|----------|-----|-----------|-------------|---------|-------------|
+| esptool 5.6.0 | PyPI | published 2026-10-15 (latest) | not reported by seam | github.com/espressif/esptool | SUS (`unknown-downloads`, seam artifact) | Already pinned and installed in `pyproject.toml`/`uv.lock` since Plan 01-01; nothing new |
+| mpremote 1.29.0 | PyPI | published 2026-08-24 | not reported | github.com/micropython/micropython | SUS (`unknown-downloads`, seam artifact) | Already pinned and installed; nothing new |
+| mpy-cross 1.29.0.post2 | PyPI | published 2026-08-29 | not reported | gitlab.com/alelec/mpy_cross | SUS (`unknown-downloads`) | `[ASSUMED]` name (found by PyPI lookup, not from MicroPython docs). Installed only in a throwaway venv outside the repo; `postinstall` null. **Planner must add `checkpoint:human-verify` before `uv add --dev mpy-cross`**, or build `mpy-cross` from the official v1.29.0 tag instead (no new package) |
+
+**Removed [SLOP]:** none. **Flagged [SUS]:** mpy-cross (above).
+
+### Environment Availability (addendum)
+
+| Dependency | Required By | Available | Version | Fallback |
+|------------|------------|-----------|---------|----------|
+| ESP8266 board on USB | all hardware steps | yes | ESP8266EX, 4 MB, CP2102, `/dev/cu.usbserial-0001` | none needed |
+| esptool | flash, chip-id, flash-id | yes (`.venv`) | 5.6.0 | none needed |
+| mpremote | deploy, exec | yes (`.venv`) | 1.29.0 | none needed |
+| mpy-cross | precompile `.mpy` | no (not in repo) | 1.29.0.post2 available on PyPI | build from official tag; or deploy `.py` and rely on the memory gate (not advised) |
+| Xcode CLT, `make`, `clang` | build mpy-cross from source | yes | `/Library/Developer/CommandLineTools` | PyPI wheel |
+| MicroPython on the board | everything | no (foreign firmware present) | none | flash per section 2 |
+| Wokwi simulation | wiring diagram | no ESP8266 support | - | hand/Mermaid diagram + pin table |
+
+### Assumptions Log (addendum)
+
+| # | Claim | Section | Risk if Wrong |
+|---|-------|---------|---------------|
+| A11 | The board has the 220 kOhm / 100 kOhm divider on A0 (NodeMCU-Amica style) | 3 | LDR node above 1 V would over-volt A0; the safe divider test settles it before wiring |
+| A12 | Silkscreen labels D1/D5/D6/D7 map to GPIO 5/14/12/13 as on NodeMCU | 3 | Wrong GPIO wired; confirm against the board's printed labels or schematic |
+| A13 | `-fm dio` works on this flash chip; image header is QIO/1MB | 2 | Boot loop; retry `-fm dout`, 115200 baud |
+| A14 | Resident RAM estimate 18-26 KB of 38 KB; source import of `app.py` could fail | 4 | Out of memory; the memory gate and `.mpy` deploy mitigate; could force freezing or trimming `app.py` |
+| A15 | `mpy-cross` 1.29.0.post2 output (`.mpy` v6.3, small-int bits 31 default) loads on this port | 4 | `incompatible .mpy`; verify on the first deploy, fall back to `.py` for a module |
+| A16 | ADC noise with Wi-Fi active is acceptable with 16x oversample + 8-sample average | 3 | Flicker near threshold; widen `hyst` |
+| A17 | SDK auto-reconnect and flash-persisted station config behave as described | 5 | Reconnect policy for Phase 2 differs |
+| A18 | ESP8266 lacks WPA3; "Maximize Compatibility" suffices for iPhone | 5 | Hotspot join fails; use a WPA2 phone/router (ROADMAP gate (a)) |
+| A19 | lwIP has a small TCP PCB pool; sequential requests are safe | 6 | `ENOMEM` on connect after many failures; `gc.collect()` + longer `sync_ms` |
+| A20 | `machine.freq(160000000)` helps pauses and is harmless on USB power | 8 | None material; remove if flaky |
+| A21 | Board runs Tasmota-style firmware; erasing it is acceptable | 1 | User wants it back; ask before `erase-flash` |
+| A22 | `os.uname().machine` reports an ESP8266 string | 9 | Only the suggested new check; use `sys.implementation` + `sys.platform` (`"esp8266"`, `mpconfigport.h:177`) instead |
+
+### Open Questions (addendum)
+
+1. **Does the board have the A0 divider?** Known: likely yes. Unclear: not measured. Recommendation: do the 0.93 V test first, record the reading in `docs/evidence/`.
+   **RESOLVED by plan:** Plan 01-06 Task 1 (`a0_has_divider()` and the tool's step 0, tested) and Task 2 step B (A0 test divider read before the LDR is connected; `a0_raw=` and `a0_divisor=` recorded in `docs/evidence/calibration.txt`, checked by Task 3).
+2. **Device id rename (`esp32-01`).** Known: appears in 6 tracked files plus the plan greps. Recommendation: rename once to `esp8266-01` in the replan (seed, tests, contract, example config, greps) because the course documents are graded.
+   **RESOLVED by plan:** renamed to the chip-neutral `casa-sala` instead of `esp8266-01` (assumption-delta decision in Plan 01-04): Plan 01-04 Task 3 (example config, seed, model test, firmware harness) and Task 4 (contract, DEC-07); the live `casa` database is reseeded with `seed --reset` and checked by query in Plan 01-05 Task 2.
+3. **`mpy-cross` source:** PyPI wheel (SUS gate) or build from the official tag. Recommendation: PyPI wheel behind one `checkpoint:human-verify`, since it already ran correctly here; the official-tag build is the zero-trust fallback.
+   **RESOLVED by plan:** Plan 01-04 Task 1 is a blocking `checkpoint:decision` before any compiler exists (c: no compiler, `.py` sources, default and recommended because it keeps the "no compile toolchain" constraint, user direction 2026-11-15; a: official v1.29.0 tag build and b: the PyPI wheel via `uv tool` after the user's package check, both explicit constraint overrides, e.g. if the 01-05 memory gate fails). Task 2 applies the route; Task 4 records route, provenance and the constraint deviation in DEC-07.
+4. **Is precompiling enough?** Unknown until `gc.mem_free()` is measured on the board. Recommendation: make the memory gate the first on-device step; if it fails, trim `app.py` diagnostics before considering freezing.
+   **RESOLVED by plan:** resolved by the Plan 01-05 Task 3 memory gate (5 minutes, `memgc` >= 10240, no `MemoryError`, recorded in `docs/evidence/board-runs.txt`); fallback: trim `app.py` diagnostics (under compiler route c, first reopen the DEC-07 compiler decision).
+5. **Which silkscreen labels does the board show?** Recommendation: user confirms before the executor writes `pins.py`.
+   **RESOLVED by plan:** Plan 01-05 Task 1 (the user reads the board name and the A0, D1, D5, D6, D7 labels in the blocking gate) and Task 2 Step 2 (stops if they differ from the NodeMCU mapping before `pins.py` is written).
+
+### Security notes (ASVS L1, addendum)
+
+V14/V2: the factory AP password `micropythoN` must not stay reachable; disable the AP interface at boot (section 5). V9: HTTP/1.0 cleartext plus device token on the hotspot is still accepted for the closed demo (T-04-07 unchanged); no WPA3 means the hotspot must be WPA2-Personal with a strong password. Erasing the board's flash removes the previous firmware's stored Wi-Fi credentials; the new credentials live only in git-ignored `device_config.json`.
+
+### Sources (addendum)
+
+Primary: micropython v1.29.0 raw source: `ports/esp8266/{main.c, mpconfigport.h, machine_adc.c, machine_pin.c, machine_wdt.c, modmachine.c, network_wlan.c, modnetwork_globals.h, Makefile, modules/_boot.py, modules/inisetup.py, boards/manifest.py, boards/ESP8266_GENERIC/*}`, `extmod/{modlwip.c, machine_pulse.c, asyncio/*}`, `py/builtinimport.c`; `micropython.org/download/ESP8266_GENERIC/`; `docs.micropython.org/en/latest/esp8266/{quickref, general, tutorial/intro, tutorial/pins, tutorial/adc, tutorial/network_basics}.html`, `reference/mpyfiles.html` (mpy v6.3 for v1.23.0 and up); local runs of esptool 5.6.0 (`chip-id`, `flash-id`, `image-info`, argument parsing), mpremote 1.29.0, mpy-cross 1.29.0.post2; `ls /dev/cu.*`, `system_profiler SPUSBDataType`.
+Secondary (MEDIUM): randomnerdtutorials.com ESP8266 pinout reference (boot behaviour, D-labels, A0 range); web search results for the NodeMCU/D1 mini 220k/100k divider and the forum free-heap figures (about 29-35 KB depending on version); docs.wokwi.com supported hardware.
+Tertiary (LOW): everything tagged `[ASSUMED]` above.
+
+### Metadata (addendum)
+
+- Standard stack: HIGH (same versions; image name, offset and commands verified)
+- ESP8266 port behaviour (ADC, pins, WLAN, asyncio, sockets): HIGH (source read), MEDIUM where it depends on timing or memory
+- Memory/timing numbers and pin map: MEDIUM/LOW until measured on the board and confirmed against the silkscreen
+
+**Research date:** 2026-11-15
+**Valid until:** about 7 days for the preview/stable image names; the source facts are stable for the project's lifetime.
