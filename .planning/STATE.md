@@ -4,10 +4,10 @@ current_phase: 01
 current_phase_name: Print Started and Hotspot Proven
 status: executing
 stopped_at: Completed 01-03-PLAN.md
-last_updated: "2026-11-14T20:30:48.570Z"
+last_updated: "2026-11-15T12:52:46.750Z"
 last_activity: 2026-11-14
 last_activity_desc: Phase 01 execution started
-state_head: 87fb273977f2d231b9556de7788325efefe3edfa
+state_head: fdf9bd7e989961078f189edc440022c514fe0e8d
 progress:
   total_phases: 4
   completed_phases: 0
@@ -78,6 +78,7 @@ Recent decisions affecting current work:
 - [Phase 01]: [Phase 01-02]: main.py catches only Exception (KeyboardInterrupt and CancelledError pass), narrowing the catch-everything rule; recorded as DEC-06 by Plan 01-03
 - [Phase 01]: DEC-05: PostgreSQL 18 local + SQLAlchemy 2.1.8 + psycopg 3.3.9, no Alembic (user decision 2026-11-14)
 - [Phase 01]: DEC-06: firmware main.py catches only Exception so the board can always be interrupted
+- [Phase 01]: Board is an ESP8266 dev board with USB (ESP8266MOD), not an ESP32. User chose to adapt (2026-11-15): plans 01-04/01-05 and ESP32-specific firmware/docs must be replanned for ESP8266 (single ADC A0, ~35 KB heap, flash at offset 0, ESP8266_GENERIC MicroPython).
 
 ### Pending Todos
 
