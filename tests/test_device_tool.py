@@ -14,24 +14,27 @@ ROOT = Path(__file__).resolve().parents[1]
 TOOL = str(ROOT / "tools" / "device.py")
 EXAMPLE = ROOT / "firmware" / "device_config.example.json"
 
-NINE = [
-    "shared/engine.py",
-    "shared/engine_cases.py",
-    "shared/sala_config.json",
-    "firmware/main.py",
-    "firmware/app.py",
-    "firmware/net.py",
-    "firmware/drivers.py",
-    "firmware/pins.py",
-    "firmware/httpmini.py",
-]
+MODULES = {
+    "engine": "shared/engine.py",
+    "engine_cases": "shared/engine_cases.py",
+    "app": "firmware/app.py",
+    "net": "firmware/net.py",
+    "drivers": "firmware/drivers.py",
+    "pins": "firmware/pins.py",
+    "httpmini": "firmware/httpmini.py",
+}
+PLAIN = ["shared/sala_config.json", "firmware/main.py"]
 
 
-def run_tool(args, cfg_path=None):
+def run_tool(args, cfg_path=None, env_extra=None):
     env = dict(os.environ)
     env.pop("MPREMOTE_PORT", None)
+    env.pop("CASA_SHIP", None)
+    env.pop("MPY_CROSS", None)
     if cfg_path is not None:
         env["DEVICE_CONFIG"] = str(cfg_path)
+    if env_extra:
+        env.update(env_extra)
     return subprocess.run(
         [sys.executable, TOOL] + args, cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=30
     )
@@ -55,7 +58,7 @@ def cfg(tmp_path):
 def test_help_lists_subcommands():
     res = run_tool(["--help"])
     assert res.returncode == 0
-    for name in ("deploy", "set-host", "ip", "watch", "engine-cases"):
+    for name in ("deploy", "set-host", "ip", "watch", "engine-cases", "compile"):
         assert name in res.stdout
 
 
@@ -93,26 +96,78 @@ def test_set_host_is_one_mpremote_call(cfg):
     assert argv.index("exec") < argv.index("reset")
 
 
-def test_deploy_is_one_call_with_all_files(cfg, tmp_path):
-    res = run_tool(["--dry-run", "deploy"], cfg)
-    assert res.returncode == 0
-    lines = mpremote_lines(res)
-    assert len(lines) == 1
-    argv = argv_of(lines[0])
-    for f in NINE:
-        assert f in argv
-    assert ":" in argv and "reset" in argv
-    assert ":device_config.json" in argv
-    assert str(cfg) in argv
+def _segments(argv):
+    """Split a mpremote argv at its `+` separators."""
+    segs, cur = [], []
+    for a in argv:
+        if a == "+":
+            segs.append(cur)
+            cur = []
+        else:
+            cur.append(a)
+    segs.append(cur)
+    return segs
 
-    res = run_tool(["--dry-run", "deploy"], tmp_path / "no-such-config.json")
+
+def _one_call(res):
+    assert res.returncode == 0, res.stdout + res.stderr
     lines = mpremote_lines(res)
     assert len(lines) == 1
-    argv = argv_of(lines[0])
-    for f in NINE:
-        assert f in argv
+    return argv_of(lines[0])
+
+
+def _exec_and_copies(argv):
+    segs = _segments(argv)
+    ex = next(s for s in segs if "exec" in s)
+    cp = next(s for s in segs if "cp" in s and "exec" not in s and s[-1] == ":")
+    assert segs.index(ex) < segs.index(cp), "stale files must be removed before copying"
+    code = ex[ex.index("exec") + 1]
+    copied = cp[cp.index("cp") + 1 : -1]
+    return code, copied
+
+
+def test_deploy_ships_mpy_and_removes_stale_py(cfg):
+    res = run_tool(["--dry-run", "deploy"], cfg, {"CASA_SHIP": "mpy"})
+    argv = _one_call(res)
+    code, copied = _exec_and_copies(argv)
+    assert "os.remove" in code
+    for name in MODULES:
+        assert name + ".py" in code
+    assert copied == ["firmware/bin/mpy/%s.mpy" % n for n in MODULES] + PLAIN
+    assert [c for c in copied if c.endswith(".py")] == ["firmware/main.py"]
+    assert ":device_config.json" in argv and str(cfg) in argv
+    assert argv[-1] == "reset"
+    compiles = [l for l in res.stdout.splitlines() if l.startswith("mpy-cross:")]
+    assert len(compiles) == 7
+    for name in MODULES:
+        assert any(("-s %s.py" % name) in l for l in compiles), name
+
+
+def test_deploy_ships_py_and_removes_stale_mpy(cfg, tmp_path):
+    res = run_tool(["--dry-run", "deploy"], cfg, {"CASA_SHIP": "py"})
+    argv = _one_call(res)
+    code, copied = _exec_and_copies(argv)
+    assert "os.remove" in code
+    for name in MODULES:
+        assert name + ".mpy" in code
+    assert copied == list(MODULES.values()) + PLAIN
+    assert ".mpy" not in " ".join(copied)
+    assert not [l for l in res.stdout.splitlines() if l.startswith("mpy-cross:")]
+    assert ":device_config.json" in argv and str(cfg) in argv
+    assert argv[-1] == "reset"
+
+    res = run_tool(["--dry-run", "deploy"], tmp_path / "no-such-config.json", {"CASA_SHIP": "py"})
+    argv = _one_call(res)
     assert ":device_config.json" not in argv
     assert "reset" in argv
+
+
+def test_compile_without_mpy_cross_exits_4(tmp_path):
+    out = tmp_path / "mpy"
+    res = run_tool(["compile", "--out-dir", str(out)], env_extra={"MPY_CROSS": str(tmp_path / "no-such-mpy-cross")})
+    assert res.returncode == 4
+    assert "falta mpy-cross" in res.stdout + res.stderr
+    assert not list(out.glob("*.mpy")) if out.exists() else True
 
 
 def test_engine_cases_and_watch_dry_run(cfg):

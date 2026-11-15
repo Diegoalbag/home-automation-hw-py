@@ -63,6 +63,41 @@ def make_fake_network(accept=()):
     return mod
 
 
+def make_fake_machine():
+    """A fake `machine` module that models the ESP8266 port faithfully (RESEARCH addendum S7).
+
+    ADC takes exactly one positional integer, only channel 0 exists, keyword
+    arguments are rejected and there are no ATTN_* constants, so an ESP32-only
+    call (ADC(Pin(n), atten=...)) fails here instead of on the board.
+    """
+    machine = types.ModuleType("machine")
+
+    class Pin:
+        IN = 0
+        OUT = 1
+
+        def __init__(self, *a, **k):
+            pass
+
+    class ADC:
+        built = []
+
+        def __init__(self, channel):
+            if not isinstance(channel, int) or isinstance(channel, bool):
+                raise TypeError("can't convert %s to int" % type(channel).__name__)
+            if channel != 0:
+                raise ValueError("ADC(%d) does not exist" % channel)
+            ADC.built.append(channel)
+
+        def read_u16(self):
+            return 40000
+
+    machine.Pin = Pin
+    machine.ADC = ADC
+    machine.time_pulse_us = lambda *a: -2
+    return machine
+
+
 class FakeSensor:
     def __init__(self, value):
         self.value = value
@@ -275,27 +310,7 @@ def test_no_scan_call_and_no_gpio_literals(monkeypatch):
                 ), "%s has a GPIO number literal (D-07)" % path.name
 
     # D-07: a null pin raises a clear Spanish error instead of guessing one.
-    machine = types.ModuleType("machine")
-
-    class Pin:
-        IN = 0
-        OUT = 1
-
-        def __init__(self, *a, **k):
-            pass
-
-    class ADC:
-        ATTN_0DB = 0
-        ATTN_2_5DB = 1
-        ATTN_6DB = 2
-        ATTN_11DB = 3
-
-        def __init__(self, *a, **k):
-            pass
-
-    machine.Pin = Pin
-    machine.ADC = ADC
-    machine.time_pulse_us = lambda *a: -2
+    machine = make_fake_machine()
     for name in FW_MODULES:
         monkeypatch.delitem(sys.modules, name, raising=False)
     monkeypatch.setitem(sys.modules, "machine", machine)
@@ -321,6 +336,32 @@ def test_no_scan_call_and_no_gpio_literals(monkeypatch):
         room_cfg = {"sensors": [], "rooms": [{"id": 1, "light": {"pin": None, "active_high": True}}]}
         with pytest.raises(ValueError, match="pin de luz sin asignar"):
             app.build(room_cfg)
+    finally:
+        for name in FW_MODULES:
+            sys.modules.pop(name, None)
+
+
+def test_adc_driver_uses_channel_0_only(monkeypatch):
+    machine = make_fake_machine()
+    assert not [a for a in dir(machine.ADC) if a.startswith("ATTN_")]
+    for name in FW_MODULES:
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    monkeypatch.setitem(sys.modules, "machine", machine)
+    monkeypatch.setitem(sys.modules, "network", make_fake_network())
+    monkeypatch.syspath_prepend(str(SHARED))
+    monkeypatch.syspath_prepend(str(FIRMWARE))
+    importlib.invalidate_caches()
+    try:
+        drivers = importlib.import_module("drivers")  # imports without any ATTN_* constant
+        scfg = copy.deepcopy(next(s for s in sala()["sensors"] if s["driver"] == "adc"))
+        scfg["pin"] = 0  # the channel comes from the config document
+        drv = drivers.make(scfg)
+        assert machine.ADC.built == [0]
+        assert drv.read(0) == 40000
+        scfg["pin"] = 34  # an ESP32 pin number is not a channel on the ESP8266
+        with pytest.raises(ValueError, match="canal ADC 0"):
+            drivers.make(scfg)
+        assert machine.ADC.built == [0]
     finally:
         for name in FW_MODULES:
             sys.modules.pop(name, None)

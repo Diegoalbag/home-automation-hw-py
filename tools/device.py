@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Herramienta de laptop para la placa ESP32 (envuelve mpremote).
+"""Herramienta de laptop para la placa ESP8266 (envuelve mpremote).
 
-Subcomandos: deploy, set-host, ip, watch, engine-cases.
+Subcomandos: deploy, compile, set-host, ip, watch, engine-cases.
 Con --dry-run se imprime la llamada a mpremote (línea `mpremote: ...`) y no se
 ejecuta nada, de modo que todo se puede probar sin placa.
 """
@@ -10,6 +10,7 @@ import ipaddress
 import json
 import os
 import shlex
+import shutil
 import socket
 import subprocess
 import sys
@@ -19,17 +20,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-DEPLOY_FILES = [
+# Módulos que se despliegan en la raíz de la placa (importables por nombre).
+MODULES = [
     "shared/engine.py",
     "shared/engine_cases.py",
-    "shared/sala_config.json",
-    "firmware/main.py",
     "firmware/app.py",
     "firmware/net.py",
     "firmware/drivers.py",
     "firmware/pins.py",
     "firmware/httpmini.py",
 ]
+# Archivos que se copian tal cual; main.py se queda como fuente porque la placa lo ejecuta al arrancar.
+PLAIN = ["shared/sala_config.json", "firmware/main.py"]
+
+# Formato en que se envían los módulos (DEC-07, ruta del compilador): "py" = ruta c, sin compilador
+# (predeterminada); "mpy" = rutas a o b, bytecode de mpy-cross 1.29.0.
+SHIP = "py"
+
+MPY_DIR = ROOT / "firmware" / "bin" / "mpy"
+MPY_CROSS_DEFAULT = ROOT / "firmware" / "bin" / "micropython-1.29.0" / "mpy-cross" / "build" / "mpy-cross"
 
 ENGINE_CASES_CODE = (
     "import engine_cases as c\n"
@@ -54,6 +63,74 @@ def device_config_path():
     return Path(os.environ.get("DEVICE_CONFIG") or (ROOT / "firmware" / "device_config.json"))
 
 
+def ship_format():
+    """`py` o `mpy`: CASA_SHIP (para pruebas) manda sobre la constante SHIP."""
+    env = os.environ.get("CASA_SHIP")
+    return env if env in ("mpy", "py") else SHIP
+
+
+def module_name(src):
+    return Path(src).stem
+
+
+def mpy_cross_path():
+    """MPY_CROSS del entorno, o la compilación oficial (ruta a), o mpy-cross en el PATH (ruta b)."""
+    env = os.environ.get("MPY_CROSS")
+    if env:
+        return env
+    if MPY_CROSS_DEFAULT.exists():
+        return str(MPY_CROSS_DEFAULT)
+    return shutil.which("mpy-cross")
+
+
+def mpy_cross_version(path):
+    """Línea de --version solo si es MicroPython v1.29.0 con bytecode mpy v6.3; si no, None."""
+    try:
+        out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    line = (out.stdout + out.stderr).strip()
+    if "v1.29.0" in line and "mpy v6.3" in line:
+        return line
+    return None
+
+
+def compile_modules(out_dir, dry_run=False):
+    """Compila cada módulo existente a .mpy en out_dir. Devuelve la cantidad, o None si falta el compilador."""
+    out_dir = Path(out_dir)
+    mpy = mpy_cross_path()
+    if dry_run:
+        for src in MODULES:
+            name = module_name(src)
+            argv = [mpy or "mpy-cross", "-s", name + ".py", "-o", str(out_dir / (name + ".mpy")), src]
+            print("mpy-cross: " + shlex.join(argv))
+        return len(MODULES)
+    if not mpy or not mpy_cross_version(mpy):
+        return None
+    out_dir.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for src in MODULES:
+        if not (ROOT / src).exists():
+            continue
+        name = module_name(src)
+        argv = [mpy, "-s", name + ".py", "-o", str(out_dir / (name + ".mpy")), src]
+        if subprocess.call(argv, cwd=str(ROOT)) != 0:
+            return None
+        n += 1
+    return n
+
+
+def stale_code(ext):
+    """Fragmento de MicroPython (una sola línea) que borra los `<módulo>.<ext>` que existan en la placa.
+
+    El importador prefiere .py sobre .mpy, así que un .py viejo taparía a un .mpy nuevo.
+    Una sola línea para que `--dry-run` imprima la llamada completa en una línea; borra solo
+    lo que `os.listdir()` ve, así no necesita try/except.
+    """
+    names = ", ".join(json.dumps(module_name(m) + "." + ext) for m in MODULES)
+    return "import os;[os.remove(f) for f in (%s) if f in os.listdir()]" % names
+
+
 def _show(argv):
     print("mpremote: " + shlex.join(argv))
 
@@ -66,11 +143,30 @@ def run(args, argv):
     return subprocess.call(argv, cwd=str(ROOT))
 
 
+def cmd_compile(args):
+    n = compile_modules(args.out_dir, args.dry_run)
+    if n is None:
+        print("falta mpy-cross: ruta del compilador en DEC-07 (Plan 01-04)", file=sys.stderr)
+        return 4
+    print("compilado %d módulos" % n)
+    return 0
+
+
 def cmd_deploy(args):
     if not args.dry_run and not (ROOT / "firmware" / "pins.py").exists():
-        print("falta firmware/pins.py: ejecuta chip-id primero (Plan 01-04, D-07)", file=sys.stderr)
+        print("falta firmware/pins.py: ejecuta chip-id primero (Plan 01-05, D-07)", file=sys.stderr)
         return 3
-    argv = mpremote_base(args.port) + ["fs", "cp"] + DEPLOY_FILES + [":"]
+    fmt = ship_format()
+    if fmt == "mpy":
+        if compile_modules(MPY_DIR, args.dry_run) is None:
+            print("falta mpy-cross: ruta del compilador en DEC-07 (Plan 01-04)", file=sys.stderr)
+            return 4
+        files = [str((MPY_DIR / (module_name(m) + ".mpy")).relative_to(ROOT)) for m in MODULES]
+        stale = stale_code("py")
+    else:
+        files = list(MODULES)
+        stale = stale_code("mpy")
+    argv = mpremote_base(args.port) + ["exec", stale, "+", "fs", "cp"] + files + PLAIN + [":"]
     cfg = device_config_path()
     if cfg.exists():
         argv += ["+", "fs", "cp", str(cfg), ":device_config.json"]
@@ -179,7 +275,7 @@ def cmd_engine_cases(args):
 
 
 def build_parser():
-    p = argparse.ArgumentParser(prog="device.py", description="Herramienta de la placa ESP32 (mpremote).")
+    p = argparse.ArgumentParser(prog="device.py", description="Herramienta de la placa ESP8266 (mpremote).")
     p.add_argument("--port", help="puerto serie (o variable MPREMOTE_PORT)")
     p.add_argument("--dry-run", action="store_true", help="imprimir la llamada a mpremote sin ejecutarla")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -187,6 +283,10 @@ def build_parser():
     d = sub.add_parser("deploy", help="copiar motor, casos, configuración y firmware, y reiniciar")
     d.add_argument("--no-reset", action="store_true")
     d.set_defaults(fn=cmd_deploy)
+
+    c = sub.add_parser("compile", help="compilar los módulos a .mpy con mpy-cross 1.29.0 (rutas a y b)")
+    c.add_argument("--out-dir", default=str(MPY_DIR))
+    c.set_defaults(fn=cmd_compile)
 
     h = sub.add_parser("set-host", help="cambiar backend_host en la placa (una sola llamada)")
     h.add_argument("ip")

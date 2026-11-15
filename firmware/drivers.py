@@ -1,22 +1,19 @@
-# Sensor drivers for the ESP32 (MicroPython 1.29 only). No f-strings on purpose.
+# Sensor drivers for the ESP8266 (MicroPython 1.29 only). No f-strings on purpose.
 # D-07: no pin number lives in this file. Every pin comes from the config document
-# (shared/sala_config.json), whose pin keys are null until esptool chip-id (Plan 01-04).
+# (shared/sala_config.json), whose pin keys are null until esptool chip-id (Plan 01-05).
+# The ESP8266 has a single analog input (A0, ADC channel 0) and no attenuation API.
 from machine import Pin, ADC, time_pulse_us
 import time
 
-_ATTEN = {
-    "0db": ADC.ATTN_0DB,
-    "2_5db": ADC.ATTN_2_5DB,
-    "6db": ADC.ATTN_6DB,
-    "11db": ADC.ATTN_11DB,
-}
-
 
 class Adc:
-    """Analog sensor (LDR divider). Mean of `oversample` read_u16() calls (0-65535)."""
+    """Analog sensor (LDR divider) on A0. Mean of `oversample` read_u16() calls (0-65535)."""
 
-    def __init__(self, pin, atten="11db", oversample=16, **_):
-        self.a = ADC(Pin(pin), atten=_ATTEN[atten])
+    def __init__(self, pin=0, oversample=16, **_):
+        # `pin` is the ADC channel taken from the config document; only channel 0 exists.
+        if pin != 0:
+            raise ValueError("el ESP8266 solo tiene el canal ADC 0 (A0): pin=%s" % pin)
+        self.a = ADC(pin)
         self.n = oversample
 
     def read(self, now_ms):
@@ -72,5 +69,5 @@ def make(scfg):
     if scfg["driver"] == "hcsr04" and params.get("echo_pin") is None:
         missing = True
     if missing:
-        raise ValueError("pin sin asignar para el sensor %d: ejecuta chip-id (Plan 01-04, D-07)" % scfg["id"])
+        raise ValueError("pin sin asignar para el sensor %d: ejecuta chip-id (Plan 01-05, D-07)" % scfg["id"])
     return REGISTRY[scfg["driver"]](scfg["pin"], **params)
