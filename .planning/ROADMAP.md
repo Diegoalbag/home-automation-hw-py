@@ -42,7 +42,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. On the breadboard, changing a sensor (covering the LDR, or triggering the digital input) switches the LED through the shared engine. Holding the value at the threshold does not make it flicker, thanks to hysteresis and the minimum on/off time. The same engine file passes its pytest suite on the laptop.
   5. The sync contract (`POST /api/device/sync`, JSON shapes, config document) is written down. The database built from the models has users, devices, rooms, sensors, rules, settings, readings, events and alerts, and it is exported as `schema.sql`.
 
-**Plans**: 3/6 plans executed
+**Plans**: 4/6 plans executed
 **Plan count rationale**: coarse granularity aims for 1-3 plans per phase. Phase 1 has 6 because of its hardware gates and the board change. Each gate needs its own blocking pause and its own wave: the user's laptop gate (package approval, PostgreSQL server setup, maqueta photos), `esptool chip-id` before any pin exists (D-07), the erase decision with the bench and hotspot session, and the physical breadboard session. On 2026-11-15 the board turned out to be an ESP8266 (DEC-07), not an ESP32: the laptop-side port (01-04) became its own plan because it did not fit inside the two board plans. Laptop-only work (01-01 to 01-04) is kept apart from board work (01-05, 01-06), so a hardware delay never blocks the software foundation.
 **Evidence captured**: photos of the printed maqueta (user), `esptool chip-id` output, cold-boot ping log, outage logs, flicker/gesture clip, pytest output, `schema.sql`, `docs/contract.md`, the Phase 1 test-table rows (`docs/pruebas/01-0*.md`) and decision-log entries in `docs/decisiones.md`. The chip variant is recorded in `docs/evidence/chip-id.txt` and the `pins.py` header.
 **Sensor list**: known (D-03): LDR, PIR HC-SR501 and HC-SR04 ultrasonic, with one light channel (D-06).
@@ -60,7 +60,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 01-04-PLAN.md — ESP8266 port on the laptop, no board write (replan 2026-11-15): blocking compiler-route decision first ("no compile toolchain": official v1.29.0 tag build, vetted PyPI wheel, or `.py` sources), `ADC(0)` driver on a faithful fake, deploy in the chosen format that removes shadowing files, access point off + host name, `memgc` after `gc.collect()` per sync, 160 MHz, `device.py token`, device id `casa-sala`, contract without `atten`, DEC-07 board and compiler decision (wave 3, one blocking decision, no board)
+- [x] 01-04-PLAN.md — ESP8266 port on the laptop, no board write (replan 2026-11-15): blocking compiler-route decision first ("no compile toolchain": official v1.29.0 tag build, vetted PyPI wheel, or `.py` sources), `ADC(0)` driver on a faithful fake, deploy in the chosen format that removes shadowing files, access point off + host name, `memgc` after `gc.collect()` per sync, 160 MHz, `device.py token`, device id `casa-sala`, contract without `atten`, DEC-07 board and compiler decision (wave 3, one blocking decision, no board)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -169,7 +169,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4. The Phase 1 print runs in 
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Print Started and Hotspot Proven | 3/6 | In Progress|  |
+| 1. Print Started and Hotspot Proven | 4/6 | In Progress|  |
 | 2. Core Loop: The App Controls the House | 0/3 | Not started | - |
 | 3. Alerts, History and Reports | 0/3 | Not started | - |
 | 4. Maqueta Assembled and Defense Ready | 0/3 | Not started | - |

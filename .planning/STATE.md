@@ -4,16 +4,16 @@ milestone: v1.29.0
 current_phase: 01
 current_phase_name: Print Started and Hotspot Proven
 status: executing
-stopped_at: Completed 01-03-PLAN.md
-last_updated: "2026-11-15T15:24:53.032Z"
-last_activity: 2026-11-14
+stopped_at: Completed 01-04-PLAN.md
+last_updated: "2026-11-15T19:25:37.507Z"
+last_activity: 2026-11-15
 last_activity_desc: Phase 01 execution started
-state_head: 24608a076bb7eae75b1acd3a7a9369c2510ffcbf
+state_head: 72cfd9061c640e7b52fc876689c770e1212d1aa0
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 6
-  completed_plans: 3
+  completed_plans: 4
 ---
 
 # Project State
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-11-09)
 
 ## Current Position
 
-Phase: 01 (Print Started and Hotspot Proven) — READY TO EXECUTE
-Plan: 4 of 6
+Phase: 01 (Print Started and Hotspot Proven) — EXECUTING
+Plan: 2 of 6
 Status: Ready to execute
-Last activity: 2026-11-15 — Plans 01-04..01-06 replanned for ESP8266
+Last activity: 2026-11-15 — Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -61,6 +61,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P01 | ~25min (continuation) | 3 tasks | 15 files |
 | Phase 01 P02 | 5min | 2 tasks | 11 files |
 | Phase 01 P03 | 30min | 3 tasks | 15 files |
+| Phase 01 P04 | 10min | 4 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -79,6 +80,7 @@ Recent decisions affecting current work:
 - [Phase 01]: DEC-05: PostgreSQL 18 local + SQLAlchemy 2.1.8 + psycopg 3.3.9, no Alembic (user decision 2026-11-14)
 - [Phase 01]: DEC-06: firmware main.py catches only Exception so the board can always be interrupted
 - [Phase 01]: Board is an ESP8266 dev board with USB (ESP8266MOD), not an ESP32. User chose to adapt (2026-11-15): plans 01-04/01-05 and ESP32-specific firmware/docs must be replanned for ESP8266 (single ADC A0, ~35 KB heap, flash at offset 0, ESP8266_GENERIC MicroPython).
+- [Phase 01]: DEC-07: ESP8266 board, compiler route c (no compiler, .py sources shipped), device id casa-sala, no watchdog; Plan 01-05 memory gate decides
 
 ### Pending Todos
 
@@ -102,6 +104,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-14T20:30:48.547Z
-Stopped at: Completed 01-03-PLAN.md
+Last session: 2026-11-15T19:25:37.488Z
+Stopped at: Completed 01-04-PLAN.md
 Resume file: None
