@@ -1,0 +1,35 @@
+{% set err = errors.get(room.id) if errors else none %}
+<article id="room-{{ room.id }}" class="card room" data-mode="{{ room.mode }}" data-manual-on="{{ 'true' if room.manual_on else 'false' }}">
+  <header class="room-head">
+    <h2>{{ room.name }}</h2>
+    <p>Modo: <strong id="room-{{ room.id }}-mode">{{ room.mode_text }}</strong></p>
+  </header>
+  {% if err %}<p class="error" role="alert">{{ err }}</p>{% endif %}
+  <p class="light">Luz:
+    <strong id="room-{{ room.id }}-light" class="light-state" data-on="{{ 'none' if room.light_on is none else ('true' if room.light_on else 'false') }}">{{ room.light_text }}</strong>
+  </p>
+  <p id="room-{{ room.id }}-reason" class="reason">{{ room.reason_text }}</p>
+  <table>
+    <thead><tr><th>Sensor</th><th>Valor</th></tr></thead>
+    <tbody>
+    {% for s in sensors %}
+      <tr>
+        <td>{{ s.name }}</td>
+        <td id="sensor-{{ s.id }}-value" class="value">{{ s.value_text }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <form method="post" action="/rooms/{{ room.id }}/mode" class="controls"
+        hx-post="/rooms/{{ room.id }}/mode" hx-target="#room-{{ room.id }}" hx-swap="outerHTML">
+    <button type="submit" name="mode" value="auto" aria-pressed="{{ 'true' if room.mode == 'auto' else 'false' }}">Auto</button>
+    <button type="submit" name="mode" value="manual" aria-pressed="{{ 'true' if room.mode == 'manual' else 'false' }}">Manual</button>
+  </form>
+  {% if room.mode == "manual" %}
+  <form method="post" action="/rooms/{{ room.id }}/manual" class="controls"
+        hx-post="/rooms/{{ room.id }}/manual" hx-target="#room-{{ room.id }}" hx-swap="outerHTML">
+    <button type="submit" name="on" value="1" aria-pressed="{{ 'true' if room.manual_on else 'false' }}">Encender</button>
+    <button type="submit" name="on" value="0" aria-pressed="{{ 'false' if room.manual_on else 'true' }}">Apagar</button>
+  </form>
+  {% endif %}
+</article>

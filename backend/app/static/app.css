@@ -13,9 +13,8 @@ button { font-size: 1rem; padding: 0.5rem 1rem; margin-top: 1rem; border: 0; bor
 .nav-user button { margin-top: 0; }
 .error { color: var(--err); font-weight: 600; }
 .badge { display: inline-block; padding: 0.1rem 0.6rem; border-radius: 999px; font-weight: 600; color: #fff; }
-.badge.on { background: var(--ok); }
-.badge.off { background: var(--err); }
-.badge.sim { background: #6b4fbb; }
+.badge { background: var(--err); }
+.badge[data-online="true"] { background: var(--ok); }
 .lit { color: var(--ok); }
 .reason { color: #5a6673; }
 table { width: 100%; border-collapse: collapse; }

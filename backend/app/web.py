@@ -1,18 +1,179 @@
-"""The house page and its JSON state, both behind the login."""
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse
+"""The house page, its JSON state, the live stream and the control forms, all behind the login."""
+import asyncio
+import json
+import logging
+
+from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from sse_starlette.sse import EventSourceResponse
 
 from . import control
-from .auth import get_db, require_user, templates
+from .auth import LoginRequired, get_db, require_user, templates
+from .models import User
+from .reasons import fmt_num, reason_text
+
+log = logging.getLogger("uvicorn.error")
 
 router = APIRouter()
+
+STREAM_INTERVAL_S = 1.0
+# Reachable without a session; everything else needs the login (AUTH-04). /static is a mount.
+PUBLIC_PATHS = {"/login", "/register", "/ping", "/api/device/sync"}
+
+MSG_ROOM = "Habitación no encontrada"
+MSG_ON = "Valor no válido: usa Encender o Apagar"
+
+
+def build_view(session, now=None):
+    """control.snapshot plus the Spanish texts the page and the stream show."""
+    view = control.snapshot(session, now)
+    dev = view["device"]
+    if not dev["online"]:
+        dev["badge_text"] = "sin señal"
+    elif dev["source"] == "sim":
+        dev["badge_text"] = "en línea (simulador)"
+    else:
+        dev["badge_text"] = "en línea"
+    dev["age_text"] = "sin señal todavía" if dev["age_s"] is None else "última señal hace %d s" % dev["age_s"]
+
+    sensors_by_id = {s["id"]: s for s in view["sensors"]}
+    for s in view["sensors"]:
+        text = fmt_num(s["value"])
+        if s["value"] is not None and s["unit"] and s["unit"] != "raw":
+            text += " " + s["unit"]
+        s["value_text"] = text
+    for r in view["rooms"]:
+        r["mode_text"] = "Auto" if r["mode"] == "auto" else "Manual"
+        # Only what the device reported: never the configured mode or manual_on.
+        r["light_text"] = "Sin datos" if r["light_on"] is None else ("Encendida" if r["light_on"] else "Apagada")
+        r["reason_text"] = reason_text(r, sensors_by_id)
+    return view
+
+
+def _strip(item, keys):
+    return {k: v for k, v in item.items() if k not in keys}
+
+
+def diff_view(prev, cur):
+    """What changed between two views: the device block always, rooms and sensors only when
+    something other than a ticking age changed."""
+    prev_rooms = {r["id"]: _strip(r, ("light_age_s",)) for r in prev["rooms"]}
+    prev_sensors = {s["id"]: _strip(s, ("age_s",)) for s in prev["sensors"]}
+    rooms = [r for r in cur["rooms"] if prev_rooms.get(r["id"]) != _strip(r, ("light_age_s",))]
+    sensors = [s for s in cur["sensors"] if prev_sensors.get(s["id"]) != _strip(s, ("age_s",))]
+    return {"server_time": cur["server_time"], "device": cur["device"], "rooms": rooms, "sensors": sensors}
+
+
+async def live_events(load, interval_s=STREAM_INTERVAL_S):
+    """One full snapshot, then one delta per interval. Each tick loads the view in a thread."""
+    prev = await asyncio.to_thread(load)
+    yield {"event": "snapshot", "data": json.dumps(prev, ensure_ascii=False)}
+    while True:
+        await asyncio.sleep(interval_s)
+        try:
+            cur = await asyncio.to_thread(load)
+        except Exception:  # a failed query must not end the stream; the next tick retries
+            log.exception("no se pudo leer el estado para el flujo en vivo")
+            continue
+        yield {"event": "delta", "data": json.dumps(diff_view(prev, cur), ensure_ascii=False)}
+        prev = cur
+
+
+def stream_user(request: Request):
+    """Login check for the stream that does not keep a database session open while it streams."""
+    user_id = request.session.get("user_id")
+    if user_id is None:
+        raise LoginRequired()
+    with request.app.state.sessions() as session:
+        if session.get(User, user_id) is None:
+            raise LoginRequired()
+
+
+def _hx(request):
+    return request.headers.get("HX-Request") == "true"
+
+
+def _room_sensors(view, room_id):
+    return [s for s in view["sensors"] if s["room_id"] == room_id]
+
+
+def _error(request, session, room_id, message, status):
+    """A refused request: the card with the Spanish error for htmx, the page otherwise."""
+    view = build_view(session)
+    room = next((r for r in view["rooms"] if r["id"] == room_id), None)
+    if _hx(request):
+        if room is None:
+            return HTMLResponse('<p class="error" role="alert">%s</p>' % message, status_code=status)
+        ctx = {"room": room, "sensors": _room_sensors(view, room_id), "errors": {room_id: message}}
+        return templates.TemplateResponse(request, "_room.html", ctx)
+    errors = {room_id: message} if room is not None else {}
+    ctx = {"user": _current(request), "view": view, "errors": errors, "page_error": None if room else message}
+    return templates.TemplateResponse(request, "dashboard.html", ctx, status_code=status)
+
+
+def _current(request):
+    with request.app.state.sessions() as session:
+        return session.get(User, request.session.get("user_id"))
+
+
+def _done(request, session, room_id):
+    if not _hx(request):
+        return RedirectResponse("/", status_code=303)
+    view = build_view(session)
+    room = next(r for r in view["rooms"] if r["id"] == room_id)
+    return templates.TemplateResponse(
+        request, "_room.html", {"room": room, "sensors": _room_sensors(view, room_id), "errors": {}}
+    )
+
+
+def _apply(request, session, room_id, call):
+    try:
+        call()
+    except control.RoomNotFound:
+        return _error(request, session, room_id, MSG_ROOM, 404)
+    except ValueError as e:
+        return _error(request, session, room_id, str(e), 400)
+    return _done(request, session, room_id)
 
 
 @router.get("/", response_class=HTMLResponse)
 def house(request: Request, user=Depends(require_user), session=Depends(get_db)):
-    return templates.TemplateResponse(request, "dashboard.html", {"user": user, "snap": control.snapshot(session)})
+    ctx = {"user": user, "view": build_view(session), "errors": {}, "page_error": None}
+    return templates.TemplateResponse(request, "dashboard.html", ctx)
 
 
 @router.get("/api/state")
 def state(user=Depends(require_user), session=Depends(get_db)):
-    return control.snapshot(session)
+    return build_view(session)
+
+
+@router.get("/api/stream", dependencies=[Depends(stream_user)])
+def stream(request: Request):
+    sessions = request.app.state.sessions
+
+    def load():
+        with sessions() as session:
+            return build_view(session)
+
+    return EventSourceResponse(live_events(load), ping=15)
+
+
+@router.post("/rooms/{room_id}/mode")
+def room_mode(
+    request: Request, room_id: int, mode: str = Form(""), user=Depends(require_user), session=Depends(get_db)
+):
+    return _apply(request, session, room_id, lambda: control.set_room_mode(session, room_id, mode))
+
+
+@router.post("/rooms/{room_id}/manual")
+def room_manual(
+    request: Request, room_id: int, on: str = Form(""), user=Depends(require_user), session=Depends(get_db)
+):
+    def call():
+        if on not in ("0", "1"):
+            if session.get(control.Room, room_id) is None:
+                raise control.RoomNotFound(room_id)
+            raise ValueError(MSG_ON)
+        control.set_manual_on(session, room_id, on == "1")
+
+    return _apply(request, session, room_id, call)
