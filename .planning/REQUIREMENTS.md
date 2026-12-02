@@ -9,9 +9,9 @@ Requirements for the graded delivery. Each maps to roadmap phases.
 
 ### Authentication (AUTH)
 
-- [ ] **AUTH-01**: User can register an account with username and password
-- [ ] **AUTH-02**: User can log in and stay logged in across page reloads
-- [ ] **AUTH-03**: User can log out from any page
+- [x] **AUTH-01**: User can register an account with username and password
+- [x] **AUTH-02**: User can log in and stay logged in across page reloads
+- [x] **AUTH-03**: User can log out from any page
 - [ ] **AUTH-04**: Pages other than login/registration require a logged-in user, and passwords are stored hashed
 
 ### Control & Configuration (CTRL)
@@ -28,7 +28,7 @@ Requirements for the graded delivery. Each maps to roadmap phases.
 - [ ] **DEV-02**: ESP32 keeps applying its last-received configuration when the backend or hotspot is unavailable, including after a reboot
 - [ ] **DEV-03**: ESP32 reports readings, light state and events to the backend about once per second and picks up configuration changes
 - [ ] **DEV-04**: ESP32 reconnects on its own when the hotspot or backend returns, with no reflash; the backend address can be updated with one command
-- [ ] **DEV-05**: A simulator that speaks the same protocol and uses the same rule engine can stand in for the ESP32, so the app works and can be demoed without hardware
+- [x] **DEV-05**: A simulator that speaks the same protocol and uses the same rule engine can stand in for the ESP32, so the app works and can be demoed without hardware
 
 ### Live Dashboard (LIVE)
 
@@ -118,9 +118,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| AUTH-01 | Phase 2 | Pending |
-| AUTH-02 | Phase 2 | Pending |
-| AUTH-03 | Phase 2 | Pending |
+| AUTH-01 | Phase 2 | Complete |
+| AUTH-02 | Phase 2 | Complete |
+| AUTH-03 | Phase 2 | Complete |
 | AUTH-04 | Phase 2 | Pending |
 | CTRL-01 | Phase 2 | Pending |
 | CTRL-02 | Phase 2 | Pending |
@@ -131,7 +131,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DEV-02 | Phase 2 | Pending |
 | DEV-03 | Phase 2 | Pending |
 | DEV-04 | Phase 2 | Pending |
-| DEV-05 | Phase 2 | Pending |
+| DEV-05 | Phase 2 | Complete |
 | LIVE-01 | Phase 2 | Pending |
 | LIVE-02 | Phase 2 | Pending |
 | LIVE-03 | Phase 2 | Pending |
@@ -163,6 +163,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | QUAL-03 | Phase 3 | Pending |
 
 **Coverage:**
+
 - v1 requirements: 43 total
 - Mapped to phases: 43
 - Unmapped: 0 ✓

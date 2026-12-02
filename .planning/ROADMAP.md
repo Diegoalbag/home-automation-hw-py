@@ -84,7 +84,7 @@ Plans:
   4. **[HUMAN]** With the laptop server stopped or the hotspot off, the breadboard LED still reacts to the sensor, including after the ESP32 is power-cycled. When the server or hotspot comes back, the ESP32 reconnects without a reflash and the badge turns online again. The backend address on the ESP32 can be changed with one `mpremote` command.
   5. **[HUMAN]** With the laptop offline from the internet, the dashboard loads fully styled from local assets, in Spanish. It is readable on the projector at 1280x720 and on the user's phone over the hotspot.
 
-**Plans**: 3 plans
+**Plans**: 1/3 plans executed
 **Evidence captured**: login and dashboard screenshots (projector size and phone), a Manual-toggle clip, the offline and reboot test log, a reconnect log, the offline-asset check, and test-table rows for AUTH, CTRL-01 to CTRL-03, DEV and LIVE-01 to LIVE-03.
 **Needs the sensor list for**: the real seed file (rooms, sensors, pins, default rules). Until it arrives, the simulator and seed use a placeholder set of rooms with `digital` and `adc` sensors.
 **Parallel tracks**: the three plans can run side by side once Phase 1 closes. The firmware track needs the breadboard. The other two don't.
@@ -94,7 +94,7 @@ Plans:
 
 **Wave 1**
 
-- [ ] 02-01-PLAN.md — Blocking package approval first (six PyPI pins + three vendored browser files for the whole phase; the user chose "Approve all" during planning on 2026-12-02 and confirms at the checkpoint, reply recorded verbatim), then the tracer: `tools/simulator.py` → database-backed `POST /api/device/sync` (token checked against `devices.token_hash`) → reported state in PostgreSQL → a Manual switch bumps `config_version` → the simulator follows within 2.5 s; then register/login/logout with pwdlib Argon2id and a signed session cookie, protected house page and `/api/state`, Spanish pages (wave 1, one blocking approval)
+- [x] 02-01-PLAN.md — Blocking package approval first (six PyPI pins + three vendored browser files for the whole phase; the user chose "Approve all" during planning on 2026-12-02 and confirms at the checkpoint, reply recorded verbatim), then the tracer: `tools/simulator.py` → database-backed `POST /api/device/sync` (token checked against `devices.token_hash`) → reported state in PostgreSQL → a Manual switch bumps `config_version` → the simulator follows within 2.5 s; then register/login/logout with pwdlib Argon2id and a signed session cookie, protected house page and `/api/state`, Spanish pages (wave 1, one blocking approval)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -178,6 +178,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4. The Phase 1 print runs in 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Print Started and Hotspot Proven | 4/6 | In Progress|  |
-| 2. Core Loop: The App Controls the House | 0/3 | Not started | - |
+| 2. Core Loop: The App Controls the House | 1/3 | In Progress|  |
 | 3. Alerts, History and Reports | 0/3 | Not started | - |
 | 4. Maqueta Assembled and Defense Ready | 0/3 | Not started | - |

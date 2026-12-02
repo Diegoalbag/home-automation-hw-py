@@ -4,16 +4,16 @@ milestone: v1.29.0
 current_phase: 2
 current_phase_name: "Core Loop: The App Controls the House"
 status: executing
-stopped_at: Completed 01-04-PLAN.md
-last_updated: "2026-12-02T20:10:46.709Z"
-last_activity: 2026-11-16
-last_activity_desc: Phase 01 execution started
-state_head: 057fd9e2b12c192b10f336ddc025e1b77b4cafbd
+stopped_at: Completed 02-01-PLAN.md
+last_updated: "2026-12-02T20:28:05.407Z"
+last_activity: 2026-12-02
+last_activity_desc: Phase 2 execution started
+state_head: b1c8fbcc3e4a3b8755fc230fbb1ad01f51b9706c
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 9
-  completed_plans: 4
+  completed_plans: 5
 ---
 
 # Project State
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-09)
 
 **Core value:** In the live defense, a sensor change on the maqueta visibly changes the lights and appears in the app, and a setting changed in the app changes how the house behaves.
-**Current focus:** Phase 01 — Print Started and Hotspot Proven
+**Current focus:** Phase 2 — Core Loop: The App Controls the House
 
 ## Current Position
 
-Phase: 2 (Core Loop: The App Controls the House) — READY TO EXECUTE
-Plan: 2 of 6
+Phase: 2 (Core Loop: The App Controls the House) — EXECUTING
+Plan: 2 of 3
 Status: Ready to execute
-Last activity: 2026-11-16 - Completed quick task 261116-l52: Borrador inicial de la documentación formal
+Last activity: 2026-12-02 — Phase 2 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -62,6 +62,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P02 | 5min | 2 tasks | 11 files |
 | Phase 01 P03 | 30min | 3 tasks | 15 files |
 | Phase 01 P04 | 10min | 4 tasks | 14 files |
+| Phase 02 P01 | ~60 min | 3 tasks | 21 files |
 
 ## Accumulated Context
 
@@ -81,6 +82,8 @@ Recent decisions affecting current work:
 - [Phase 01]: DEC-06: firmware main.py catches only Exception so the board can always be interrupted
 - [Phase 01]: Board is an ESP8266 dev board with USB (ESP8266MOD), not an ESP32. User chose to adapt (2026-11-15): plans 01-04/01-05 and ESP32-specific firmware/docs must be replanned for ESP8266 (single ADC A0, ~35 KB heap, flash at offset 0, ESP8266_GENERIC MicroPython).
 - [Phase 01]: DEC-07: ESP8266 board, compiler route c (no compiler, .py sources shipped), device id casa-sala, no watchdog; Plan 01-05 memory gate decides
+- [Phase 02]: 02-01: package approval relayed by the orchestrator (user replied 'approved' 2026-12-02); orchestrator ran the six-pin uv add, executor verified pins and lock
+- [Phase 02]: 02-01: device_sync uses response_model_exclude_unset so nested pin:null survives in the config document
 
 ### Pending Todos
 
@@ -110,6 +113,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-15T19:25:37.488Z
-Stopped at: Completed 01-04-PLAN.md
+Last session: 2026-12-02T20:28:05.386Z
+Stopped at: Completed 02-01-PLAN.md
 Resume file: None
