@@ -10,17 +10,23 @@ from sse_starlette.sse import EventSourceResponse
 from . import control
 from .auth import LoginRequired, get_db, require_user, templates
 from .models import User
-from .reasons import fmt_num, reason_text
+from .reasons import OP_TEXT, fmt_num, reason_text
 
 log = logging.getLogger("uvicorn.error")
 
 router = APIRouter()
+
+# Used by _room.html: the comparison choices and numbers shown with a decimal comma.
+templates.env.globals["OPS"] = control.OPS
+templates.env.globals["OP_TEXT"] = OP_TEXT
+templates.env.filters["num_input"] = lambda v: fmt_num(v, precise=True)
 
 STREAM_INTERVAL_S = 1.0
 # Reachable without a session; everything else needs the login (AUTH-04). /static is a mount.
 PUBLIC_PATHS = {"/login", "/register", "/ping", "/api/device/sync"}
 
 MSG_ROOM = "Habitación no encontrada"
+MSG_RULE = "Regla no encontrada"
 MSG_ON = "Valor no válido: usa Encender o Apagar"
 
 
@@ -131,6 +137,8 @@ def _apply(request, session, room_id, call):
         call()
     except control.RoomNotFound:
         return _error(request, session, room_id, MSG_ROOM, 404)
+    except control.RuleNotFound:
+        return _error(request, session, room_id, MSG_RULE, 404)
     except ValueError as e:
         return _error(request, session, room_id, str(e), 400)
     return _done(request, session, room_id)
@@ -177,3 +185,21 @@ def room_manual(
         control.set_manual_on(session, room_id, on == "1")
 
     return _apply(request, session, room_id, call)
+
+
+@router.post("/rooms/{room_id}/rules/{rule_id}")
+def room_rule(
+    request: Request,
+    room_id: int,
+    rule_id: int,
+    sensor_id: str = Form(""),
+    op: str = Form(""),
+    threshold: str = Form(""),
+    hysteresis: str = Form(""),
+    user=Depends(require_user),
+    session=Depends(get_db),
+):
+    return _apply(
+        request, session, room_id,
+        lambda: control.update_rule(session, room_id, rule_id, sensor_id, op, threshold, hysteresis),
+    )

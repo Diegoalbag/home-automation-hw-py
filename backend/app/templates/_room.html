@@ -32,4 +32,28 @@
     <button type="submit" name="on" value="0" aria-pressed="{{ 'false' if room.manual_on else 'true' }}">Apagar</button>
   </form>
   {% endif %}
+  <details class="rule-editor"{% if err %} open{% endif %}>
+    <summary>Editar regla automática</summary>
+    {% for rule in room.rules %}
+    <form method="post" action="/rooms/{{ room.id }}/rules/{{ rule.id }}" class="rule-form"
+          hx-post="/rooms/{{ room.id }}/rules/{{ rule.id }}" hx-target="#room-{{ room.id }}" hx-swap="outerHTML">
+      <p class="rule-role">{{ "Requiere" if rule.role == "require" else "Dispara" }}</p>
+      <label for="rule-{{ rule.id }}-sensor">Sensor</label>
+      <select id="rule-{{ rule.id }}-sensor" name="sensor_id">
+        {% for s in sensors %}<option value="{{ s.id }}"{% if s.id == rule.sensor_id %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
+      </select>
+      <label for="rule-{{ rule.id }}-op">Comparación</label>
+      <select id="rule-{{ rule.id }}-op" name="op">
+        {% for o in OPS %}<option value="{{ o }}"{% if o == rule.op %} selected{% endif %}>{{ OP_TEXT[o] }}</option>{% endfor %}
+      </select>
+      <label for="rule-{{ rule.id }}-threshold">Umbral</label>
+      <input id="rule-{{ rule.id }}-threshold" name="threshold" type="text" inputmode="decimal" value="{{ rule.threshold | num_input }}" required>
+      <label for="rule-{{ rule.id }}-hysteresis">Histéresis</label>
+      <input id="rule-{{ rule.id }}-hysteresis" name="hysteresis" type="text" inputmode="decimal" value="{{ rule.hysteresis | num_input }}" required>
+      <button type="submit">Guardar</button>
+    </form>
+    {% else %}
+    <p>Esta habitación no tiene reglas automáticas.</p>
+    {% endfor %}
+  </details>
 </article>

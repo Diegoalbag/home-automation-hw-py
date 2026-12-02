@@ -6,6 +6,7 @@ configuration bump settings.config_version in the same transaction (CTRL-01).
 """
 import hashlib
 import json
+import math
 import secrets
 from datetime import datetime, timedelta, timezone
 
@@ -18,7 +19,15 @@ from .models import Device, Room, Rule, Sensor, Setting
 BADGE_OFFLINE_S = 5.0
 
 
+# The comparisons a rule may use (same five as the engine and the rules table).
+OPS = ("<", "<=", ">", ">=", "==")
+
+
 class RoomNotFound(LookupError):
+    pass
+
+
+class RuleNotFound(LookupError):
     pass
 
 
@@ -177,6 +186,63 @@ def set_manual_on(session, room_id, on):
     room.manual_on = on
     version = bump_config_version(session)
     session.commit()
+    return version
+
+
+def parse_number(text, label):
+    """A finite float from form text; a decimal comma is accepted. `label` is 'umbral' or a full
+    subject such as 'La histéresis'. Empty, non-numeric, NaN and infinite input are refused."""
+    subject = label if label[:1].isupper() else "El " + label
+    message = "%s debe ser un número" % subject
+    try:
+        value = float((text or "").strip().replace(",", "."))
+    except ValueError:
+        raise ValueError(message) from None
+    if not math.isfinite(value):
+        raise ValueError(message)
+    return value
+
+
+def _sensor_of_room(session, sensor_id, room_id):
+    message = "El sensor no pertenece a esta habitación"
+    try:
+        sensor_id = int(str(sensor_id).strip())
+    except ValueError:
+        raise ValueError(message) from None
+    sensor = session.get(Sensor, sensor_id)
+    if sensor is None or sensor.room_id != room_id:
+        raise ValueError(message)
+    return sensor
+
+
+def update_rule(session, room_id, rule_id, sensor_id, op, threshold, hysteresis):
+    """Edit one condition of a room. Threshold and hysteresis arrive as form text.
+
+    Returns the new config version, or None when nothing changed. Nothing is written (and
+    the version stays) when any field is refused."""
+    _room_for_update(session, room_id)
+    try:
+        rule = session.get(Rule, rule_id)
+        if rule is None or rule.room_id != room_id:
+            raise RuleNotFound(rule_id)
+        if op not in OPS:
+            raise ValueError("Comparación no válida")
+        sensor = _sensor_of_room(session, sensor_id, room_id)
+        threshold = parse_number(threshold, "umbral")
+        hysteresis = parse_number(hysteresis, "La histéresis")
+        if hysteresis < 0:
+            raise ValueError("La histéresis no puede ser negativa")
+        if op == "==" or hysteresis == 0:
+            hysteresis = 0.0  # equality ignores hysteresis; also normalizes -0
+        if (rule.sensor_id, rule.op, rule.threshold, rule.hysteresis) == (sensor.id, op, threshold, hysteresis):
+            session.rollback()
+            return None
+        rule.sensor_id, rule.op, rule.threshold, rule.hysteresis = sensor.id, op, threshold, hysteresis
+        version = bump_config_version(session)
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
     return version
 
 
