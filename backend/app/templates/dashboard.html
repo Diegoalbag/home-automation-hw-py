@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}La casa · Casa Domótica{% endblock %}
+{% block content %}
+<h1>La casa</h1>
+{% set dev = snap.device %}
+<p class="status">
+  {% if dev.online %}<span class="badge on">en línea</span>{% else %}<span class="badge off">sin señal</span>{% endif %}
+  {% if dev.age_s is not none %}última señal hace {{ dev.age_s }} s{% else %}sin señal todavía{% endif %}
+  {% if dev.source == "sim" %}<span class="badge sim">simulador</span>{% endif %}
+</p>
+{% for room in snap.rooms %}
+<section class="card room">
+  <h2>{{ room.name }}</h2>
+  <p>Modo: <strong>{{ "Auto" if room.mode == "auto" else "Manual" }}</strong></p>
+  <p class="light">Luz:
+    {% if room.light_on is none %}<strong>Sin datos</strong>
+    {% elif room.light_on %}<strong class="lit">Encendida</strong>
+    {% else %}<strong>Apagada</strong>{% endif %}
+    {% if room.light_reason %}<span class="reason">({{ room.light_reason }})</span>{% endif %}
+  </p>
+  <table>
+    <thead><tr><th>Sensor</th><th>Valor</th></tr></thead>
+    <tbody>
+    {% for s in snap.sensors if s.room_id == room.id %}
+      <tr>
+        <td>{{ s.name }}</td>
+        <td class="value">{% if s.value is none %}—{% else %}{{ "%g"|format(s.value) }}{% if s.unit %} {{ s.unit }}{% endif %}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+{% endblock %}

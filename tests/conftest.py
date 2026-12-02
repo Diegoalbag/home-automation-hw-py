@@ -147,3 +147,23 @@ def backend_server():
         proc.wait(timeout=5)
     except subprocess.TimeoutExpired:
         proc.kill()
+
+
+@pytest.fixture
+def client(db_url, monkeypatch):
+    """TestClient on the seeded test database; redirects are NOT followed so tests see the 303."""
+    from fastapi.testclient import TestClient
+
+    from backend.app.main import app
+
+    monkeypatch.setenv("DATABASE_URL", db_url)
+    with TestClient(app, follow_redirects=False) as c:
+        yield c
+
+
+@pytest.fixture
+def logged_client(client):
+    """The client with a registered and logged-in user `demo`."""
+    r = client.post("/register", data={"username": "demo", "password": "demo-password", "password2": "demo-password"})
+    assert r.status_code == 303
+    return client

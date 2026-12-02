@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Casa Domótica{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="nav">
+    <a class="brand" href="/">Casa Domótica</a>
+    {% if user %}
+    <form method="post" action="/logout" class="nav-user">
+      <span>Hola, {{ user.username }}</span>
+      <button type="submit">Cerrar sesión</button>
+    </form>
+    {% endif %}
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -195,8 +195,9 @@ def test_examples_hold_no_secrets():
     for n in dev["networks"]:
         assert n["password"] == "CHANGE-ME"
     env = _parse_env_example()
-    assert set(env) == {"DEVICE_TOKEN", "DATABASE_URL", "TEST_DATABASE_URL"}
+    assert set(env) == {"DEVICE_TOKEN", "DATABASE_URL", "TEST_DATABASE_URL", "SECRET_KEY"}
     assert env["DEVICE_TOKEN"] == "CHANGE-ME"
+    assert env["SECRET_KEY"] == "CHANGE-ME"
     for k in ("DATABASE_URL", "TEST_DATABASE_URL"):
         assert urlsplit(env[k]).password == "CHANGE-ME"
     for path in ("firmware/device_config.json", ".env"):

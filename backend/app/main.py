@@ -1,16 +1,24 @@
 """Casa Domótica backend (Phase 1 skeleton): /ping and POST /api/device/sync."""
 import logging
+import secrets
 import socket
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.middleware.sessions import SessionMiddleware
 
 from . import control
+from .auth import LoginRequired
+from .auth import router as auth_router
 from .db import make_engine, make_sessionmaker
+from .web import router as web_router
 
 # Secrets live in the git-ignored env file at the repo root; values already in
 # the process environment win (load_dotenv does not override by default).
@@ -45,7 +53,36 @@ async def lifespan(app):
         app.state.engine.dispose()
 
 
-app = FastAPI(title="Casa Domótica", lifespan=lifespan)
+def _secret_key():
+    """SECRET_KEY from the environment (at least 32 characters, not the placeholder), else a
+    random per-process key: sessions then end when the server restarts."""
+    key = os.environ.get("SECRET_KEY", "")
+    if len(key) >= 32 and key != "CHANGE-ME":
+        return key
+    log.warning("SECRET_KEY no está definido o es corto: las sesiones terminan al reiniciar el servidor")
+    return secrets.token_urlsafe(32)
+
+
+# No public pages besides login and registration (AUTH-04): generated docs are off.
+app = FastAPI(title="Casa Domótica", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=_secret_key(),
+    session_cookie="casa_session",
+    same_site="lax",
+    https_only=False,  # the demo runs on plain HTTP over the phone hotspot
+    max_age=12 * 3600,
+)
+app.mount("/static", StaticFiles(directory=Path(__file__).resolve().parent / "static"), name="static")
+app.include_router(auth_router)
+app.include_router(web_router)
+
+
+@app.exception_handler(LoginRequired)
+async def _login_required(request: Request, exc: LoginRequired):
+    if request.url.path.startswith("/api/"):
+        return JSONResponse({"detail": "no autenticado"}, status_code=401)
+    return RedirectResponse("/login", status_code=303)
 
 
 class Reading(BaseModel):
