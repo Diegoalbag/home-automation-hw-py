@@ -311,6 +311,200 @@ def test_stream_without_a_session_is_401(client):
     assert r.status_code == 401
 
 
+# ------------------------------------------------------------------ rule editor (CTRL-03)
+
+def _rules(session):
+    session.rollback()
+    return {r["role"] + str(r["position"]): r for r in control.snapshot(session)["rooms"][0]["rules"]}
+
+
+def _form(rule, **over):
+    """The form a browser would send for `rule`, with some fields replaced."""
+    data = {
+        "sensor_id": str(rule["sensor_id"]),
+        "op": rule["op"],
+        "threshold": str(rule["threshold"]),
+        "hysteresis": str(rule["hysteresis"]),
+    }
+    data.update(over)
+    return data
+
+
+def _post_rule(client, rule, headers=None, **over):
+    return client.post("/rooms/1/rules/%d" % rule["id"], data=_form(rule, **over), headers=headers or {})
+
+
+def _stored(session, rule_id):
+    session.rollback()
+    session.expire_all()
+    return session.get(control.Rule, rule_id)
+
+
+def test_valid_rule_edit_bumps_version_and_reaches_the_device(logged_client, db_session):
+    rule = _rules(db_session)["require0"]
+    before = _version(db_session)
+    r = _post_rule(logged_client, rule, threshold="12000")
+    assert r.status_code == 303 and r.headers["location"] == "/"
+    assert _version(db_session) == before + 1
+    sync = logged_client.post(
+        "/api/device/sync",
+        json={"device_id": "casa-sala", "config_version": 0},
+        headers={"X-Device-Token": TEST_TOKEN},
+    )
+    assert sync.status_code == 200
+    body = sync.json()
+    assert body["config_version"] == before + 1
+    require = body["config"]["rooms"][0]["auto"]["require"][0]
+    assert require["threshold"] == 12000 and require["hyst"] == rule["hysteresis"]
+
+
+def test_valid_rule_edit_with_htmx_returns_the_card_with_the_new_value(logged_client, db_session):
+    rule = _rules(db_session)["require0"]
+    r = _post_rule(logged_client, rule, headers={"HX-Request": "true"}, threshold="12,5")
+    assert r.status_code == 200 and 'id="room-1"' in r.text and "<html" not in r.text
+    assert 'value="12,5"' in r.text
+
+
+@pytest.mark.parametrize("text", ["12,5", "12.5", " 12,5 ", "+12.5"])
+def test_decimal_comma_and_point_store_the_same_number(logged_client, db_session, text):
+    rule = _rules(db_session)["require0"]
+    assert _post_rule(logged_client, rule, threshold=text).status_code == 303
+    assert _stored(db_session, rule["id"]).threshold == 12.5
+
+
+def test_threshold_is_stored_in_double_precision_and_shown_without_trailing_zero(logged_client, db_session):
+    rule = _rules(db_session)["require0"]
+    _post_rule(logged_client, rule, threshold="1234,5678901234")
+    assert _stored(db_session, rule["id"]).threshold == 1234.5678901234
+    page = logged_client.get("/").text
+    assert 'value="1234,5678901234"' in page
+    _post_rule(logged_client, _rules(db_session)["require0"], threshold="16000,0")
+    page = logged_client.get("/").text
+    assert 'value="16000"' in page and "16000,0" not in page
+
+
+@pytest.mark.parametrize("bad", ["", "abc", "nan", "NaN", "inf", "-inf", "1e999", "1,2,3"])
+def test_threshold_rejects_non_numbers_in_spanish(logged_client, db_session, bad):
+    rule = _rules(db_session)["require0"]
+    before = _version(db_session)
+    r = _post_rule(logged_client, rule, threshold=bad)
+    assert r.status_code == 400 and "El umbral debe ser un número" in r.text
+    assert _version(db_session) == before
+    assert _stored(db_session, rule["id"]).threshold == rule["threshold"]
+
+
+@pytest.mark.parametrize("bad", ["", "abc", "nan", "inf"])
+def test_hysteresis_rejects_non_numbers_in_spanish(logged_client, db_session, bad):
+    rule = _rules(db_session)["require0"]
+    before = _version(db_session)
+    r = _post_rule(logged_client, rule, hysteresis=bad)
+    assert r.status_code == 400 and "La histéresis debe ser un número" in r.text
+    assert _version(db_session) == before
+
+
+def test_negative_hysteresis_is_refused_and_zero_is_accepted(logged_client, db_session):
+    rule = _rules(db_session)["require0"]
+    before = _version(db_session)
+    r = _post_rule(logged_client, rule, hysteresis="-1")
+    assert r.status_code == 400 and "La histéresis no puede ser negativa" in r.text
+    assert _version(db_session) == before
+    ok = _post_rule(logged_client, rule, hysteresis="0")
+    assert ok.status_code == 303
+    assert _version(db_session) == before + 1
+    assert _stored(db_session, rule["id"]).hysteresis == 0
+
+
+def test_comparison_must_be_one_of_the_five(logged_client, db_session):
+    rule = _rules(db_session)["require0"]
+    before = _version(db_session)
+    for bad in ("", "!=", "<>", "lt", "=="[:1]):
+        r = _post_rule(logged_client, rule, op=bad)
+        assert r.status_code == 400 and "Comparación no válida" in r.text, bad
+    assert _version(db_session) == before
+    for good in (">", ">=", "<=", "=="):
+        assert _post_rule(logged_client, rule, op=good).status_code == 303
+
+
+def test_equality_always_stores_hysteresis_zero(logged_client, db_session):
+    rule = _rules(db_session)["require0"]
+    assert _post_rule(logged_client, rule, op="==", hysteresis="3").status_code == 303
+    stored = _stored(db_session, rule["id"])
+    assert stored.op == "==" and stored.hysteresis == 0
+
+
+def test_threshold_equal_to_the_value_keeps_the_strict_comparison():
+    from shared.engine import cond
+
+    assert cond({"op": "<", "threshold": 16000, "hyst": 0}, 16000, False) is False
+    assert cond({"op": "<=", "threshold": 16000, "hyst": 0}, 16000, False) is True
+
+
+def test_sensor_of_another_room_is_refused(logged_client, db_session):
+    device = db_session.scalar(select(Device))
+    db_session.add(Room(id=2, name="Cocina", device_id=device.id))
+    db_session.flush()
+    other = Sensor(room_id=2, device_id=device.id, name="Humo", driver="adc")
+    db_session.add(other)
+    db_session.commit()
+    rule = _rules(db_session)["require0"]
+    before = _version(db_session)
+    r = _post_rule(logged_client, rule, sensor_id=str(other.id))
+    assert r.status_code == 400 and "El sensor no pertenece a esta habitación" in r.text
+    for bad in ("", "abc", "9999"):
+        r = _post_rule(logged_client, rule, sensor_id=bad)
+        assert r.status_code == 400 and "El sensor no pertenece a esta habitación" in r.text, bad
+    assert _version(db_session) == before
+    assert _stored(db_session, rule["id"]).sensor_id == rule["sensor_id"]
+
+
+def test_rule_of_another_room_or_missing_answers_404(logged_client, db_session):
+    device = db_session.scalar(select(Device))
+    db_session.add(Room(id=2, name="Cocina", device_id=device.id))
+    db_session.commit()
+    rule = _rules(db_session)["require0"]
+    before = _version(db_session)
+    wrong_room = logged_client.post("/rooms/2/rules/%d" % rule["id"], data=_form(rule))
+    assert wrong_room.status_code == 404 and "Regla no encontrada" in wrong_room.text
+    missing = logged_client.post("/rooms/1/rules/9999", data=_form(rule))
+    assert missing.status_code == 404 and "Regla no encontrada" in missing.text
+    no_room = logged_client.post("/rooms/999/rules/%d" % rule["id"], data=_form(rule))
+    assert no_room.status_code == 404 and "Habitación no encontrada" in no_room.text
+    assert _version(db_session) == before
+
+
+def test_submitting_the_current_values_changes_nothing(logged_client, db_session):
+    rule = _rules(db_session)["trigger0"]
+    before = _version(db_session)
+    r = _post_rule(logged_client, rule)
+    assert r.status_code == 303
+    assert _version(db_session) == before
+
+
+def test_rule_route_without_a_session_redirects_to_login(client):
+    r = client.post("/rooms/1/rules/1", data={"sensor_id": "1", "op": "<", "threshold": "1", "hysteresis": "0"})
+    assert r.status_code == 303 and r.headers["location"] == "/login"
+
+
+def test_rule_forms_are_on_the_card_in_role_order(logged_client):
+    page = logged_client.get("/").text
+    assert "Editar regla automática" in page and 'inputmode="decimal"' in page
+    assert page.index("Requiere") < page.index("Dispara")
+    assert page.count("/rooms/1/rules/") >= 6  # action and hx-post for each of the three rules
+    assert "Guardar" in page
+
+
+def test_parse_number_unit_cases():
+    assert control.parse_number("12,5", "umbral") == 12.5
+    assert control.parse_number(" -3.25 ", "umbral") == -3.25
+    for bad in ("", "x", "nan", "inf"):
+        with pytest.raises(ValueError) as e:
+            control.parse_number(bad, "umbral")
+        assert str(e.value) == "El umbral debe ser un número"
+    with pytest.raises(ValueError) as e:
+        control.parse_number("x", "La histéresis")
+    assert str(e.value) == "La histéresis debe ser un número"
+
+
 # ------------------------------------------------------------------ end to end against the real server
 
 class Stream:
