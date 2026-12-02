@@ -41,6 +41,7 @@ def make_fake_network(accept=()):
     mod.tried = []
     mod.hostnames = []
     mod.active_state = {0: False, 1: True}
+    mod.joined = {0: None, 1: None}  # the SSID each interface joined: WLAN(STA_IF) is a singleton on a real board
 
     def hostname(name=None):
         if name is not None:
@@ -53,7 +54,6 @@ def make_fake_network(accept=()):
         def __init__(self, iface):
             self.iface = iface
             self.up = False
-            self.ssid = None
 
         def active(self, flag=None):
             if flag is None:
@@ -65,16 +65,16 @@ def make_fake_network(accept=()):
 
         def connect(self, ssid, password=None):
             mod.tried.append(ssid)
-            self.ssid = ssid
+            mod.joined[self.iface] = ssid
 
         def isconnected(self):
-            return self.ssid in accept
+            return mod.joined[self.iface] in accept
 
         def status(self):
             return 201
 
         def disconnect(self):
-            self.ssid = None
+            mod.joined[self.iface] = None
 
         def ifconfig(self):
             return ("10.0.0.7", "255.255.255.0", "10.0.0.1", "10.0.0.1")
@@ -559,6 +559,189 @@ def test_config_saved_only_on_version_change(fw, capsys):
     assert stats["cfg_saves"] == 2 and cfg["version"] == 3
     lines = capsys.readouterr().out.splitlines()
     assert "cfg v=2" in lines and "cfg v=3" in lines and "cfg rechazada" in lines
+
+
+
+# ---------------------------------------------------------------- offline and reconnect (Plan 02-03 Task 2)
+
+def test_boot_from_saved_document_applies_light_without_backend(fw, capsys):
+    cfg = sala()
+    cfg["rooms"][0]["mode"] = "manual"
+    cfg["rooms"][0]["manual_on"] = True
+    cfg["version"] = 7
+    fw.cfgstore.save(cfg, fw.CFG_PATH)
+    saved = fw.cfgstore.load(fw.CFG_PATH)  # what run() does before build() and before any network call
+    assert saved is not None
+    dark, hand, far, _ = levels(saved)
+    drivers, sensors, rooms, pin = build_fake(fw, saved, bright_value(saved), far)
+    stats = fw.new_stats()
+    dev = {
+        "device_id": "casa-sala",
+        "device_token": "x",
+        "backend_host": "10.255.255.1",
+        "backend_port": 8000,
+        "timeout_s": 1,
+    }
+    seen = {}
+
+    async def scenario():
+        await asyncio.sleep(1.0)
+        seen["pin"] = pin.v
+        seen["reason"] = rooms[0]["reason"]
+        await asyncio.sleep(2.0)
+
+    asyncio.run(
+        run_scenario(
+            scenario(),
+            fw.control_loop(rooms, sensors, stats),
+            fw.net_task(saved, dev, rooms, sensors, stats),
+        )
+    )
+    assert seen["pin"] == 1 and seen["reason"] == "manual"
+    assert stats["net_ok"] == 0
+    assert stats["gap_max"] < 300
+
+
+def test_wifi_drop_rejoins_through_known_networks(fw, backend_server, monkeypatch, capsys):
+    accept = {"phone"}
+    fake = make_fake_network(accept=accept)
+    monkeypatch.setitem(sys.modules, "network", fake)
+    importlib.reload(fw.net)
+    cfg = sala()
+    dark, hand, far, _ = levels(cfg)
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, hand)
+    stats = fw.new_stats()
+    dev = device_cfg(
+        backend_server,
+        networks=[{"ssid": "phone", "password": "p1"}, {"ssid": "backup", "password": "p2"}],
+        join_s=1,
+    )
+    seen = {}
+
+    async def scenario():
+        await asyncio.sleep(1.5)
+        seen["ok_before"] = stats["net_ok"]
+        accept.discard("phone")  # the hotspot goes away, the backup network is still there
+        accept.add("backup")
+        await asyncio.sleep(5.0)
+
+    asyncio.run(
+        run_scenario(
+            scenario(),
+            fw.control_loop(rooms, sensors, stats),
+            fw.net_task(cfg, dev, rooms, sensors, stats),
+        )
+    )
+    out = capsys.readouterr().out.splitlines()
+    assert "net perdida" in out
+    assert stats.get("wifi_drops", 0) >= 1
+    assert fake.tried[-2:] == ["phone", "backup"]
+    assert seen["ok_before"] >= 1
+    assert stats["net_ok"] > seen["ok_before"], "syncs did not resume after the rejoin"
+    assert stats["gap_max"] < 300
+
+
+def test_backend_returns_without_restart(fw, backend_server, monkeypatch):
+    cfg = sala()
+    dark, hand, far, _ = levels(cfg)
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, hand)
+    stats = fw.new_stats()
+    dev = device_cfg(backend_server)
+    real = fw.httpmini.request
+    t0 = time.monotonic()
+
+    def refusing(t):
+        return t < 1.5 or 3.0 <= t < 4.5  # refused at boot, then again in the middle of the run
+
+    async def request(*a, **k):
+        if refusing(time.monotonic() - t0):
+            raise OSError(111, "connection refused")
+        return await real(*a, **k)
+
+    monkeypatch.setattr(fw.httpmini, "request", request)
+    seen = {}
+
+    async def scenario():
+        await asyncio.sleep(4.6)
+        seen["ok_at_4_6"] = stats["net_ok"]
+        await asyncio.sleep(2.5)
+
+    asyncio.run(
+        run_scenario(
+            scenario(),
+            fw.control_loop(rooms, sensors, stats),
+            fw.net_task(cfg, dev, rooms, sensors, stats),
+        )
+    )
+    assert stats["net_fail"] >= 1
+    assert seen["ok_at_4_6"] >= 1
+    assert stats["net_ok"] > seen["ok_at_4_6"], "syncs did not resume after the backend came back"
+    assert stats["gap_max"] < 300
+
+
+def test_no_token_or_wifi_password_in_output(fw, backend_server, monkeypatch, capsys):
+    accept = {"phone"}
+    fake = make_fake_network(accept=accept)
+    monkeypatch.setitem(sys.modules, "network", fake)
+    importlib.reload(fw.net)
+    cfg = sala()
+    dark, hand, far, _ = levels(cfg)
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, hand)
+    stats = fw.new_stats()
+    dev = device_cfg(
+        backend_server,
+        device_token="secreto-token-x",  # wrong on purpose: the backend answers 401 and the board prints the status
+        networks=[{"ssid": "phone", "password": "clave-wifi-x"}, {"ssid": "backup", "password": "clave-wifi-x"}],
+        join_s=1,
+    )
+
+    async def scenario():
+        await asyncio.sleep(1.0)
+        accept.discard("phone")
+        accept.add("backup")
+        await asyncio.sleep(3.5)
+        good = sala()
+        good["version"] = 12
+        fw.apply_response(cfg, {"config": good}, stats)  # cfg v=12
+        bad = sala()
+        bad["version"] = 13
+        bad["rooms"][0]["mode"] = "x"
+        fw.apply_response(cfg, {"config": bad}, stats)  # cfg rechazada
+
+    asyncio.run(
+        run_scenario(
+            scenario(),
+            fw.control_loop(rooms, sensors, stats, status_every_ms=500),
+            fw.net_task(cfg, dev, rooms, sensors, stats),
+        )
+    )
+    captured = capsys.readouterr()
+    text = captured.out + captured.err
+    assert "net perdida" in text and "cfg v=12" in text and "cfg rechazada" in text
+    assert "sync status 401" in text
+    assert "secreto-token-x" not in text
+    assert "clave-wifi-x" not in text
+
+
+def test_run_loads_document_before_build_and_main_starts_control_loop_first():
+    tree = _parse(FIRMWARE / "app.py")
+    run_fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "run")
+    main_fn = next(n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == "main")
+
+    def first_line(fn, name):
+        lines = []
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Call):
+                f = n.func
+                called = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", None)
+                if called == name:
+                    lines.append(n.lineno)
+        assert lines, "%s does not call %s" % (fn.name, name)
+        return min(lines)
+
+    assert first_line(run_fn, "load") < first_line(run_fn, "build") < first_line(run_fn, "run")
+    assert first_line(main_fn, "control_loop") < first_line(main_fn, "net_task")
+    assert not any(isinstance(n, ast.Name) and n.id == "net" for n in ast.walk(run_fn)), "run() must not touch the network"
 
 
 # ---------------------------------------------------------------- structure
