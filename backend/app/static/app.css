@@ -1,22 +1,78 @@
-:root { --fg: #1c2530; --bg: #f4f6f8; --card: #ffffff; --accent: #1b6ec2; --err: #b3261e; --ok: #1e7b34; }
-* { box-sizing: border-box; }
-html { font-size: 18px; }
-body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); line-height: 1.5; }
-main { max-width: 720px; margin: 0 auto; padding: 1rem; }
-.nav { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 1rem; background: var(--card); border-bottom: 1px solid #d5dbe1; }
+/* Casa Domótica: small overrides on top of Pico CSS (loaded first). Local files only. */
+:root {
+  --fg: #1c2530;
+  --accent: #1b6ec2;
+  --err: #b3261e;
+  --ok: #1e7b34;
+  --muted: #4a5663;
+  --line: #d5dbe1;
+}
+body { color: var(--fg); background: #f4f6f8; }
+main { padding-top: 1rem; padding-bottom: 2rem; }
+.nav { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 1rem; background: #fff; border-bottom: 1px solid var(--line); }
 .nav .brand { font-weight: 700; color: var(--fg); text-decoration: none; }
 .nav-user { display: flex; align-items: center; gap: 0.75rem; margin: 0; }
-.card { background: var(--card); border: 1px solid #d5dbe1; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
-label { display: block; margin-top: 0.75rem; font-weight: 600; }
-input[type=text], input[type=password] { width: 100%; font-size: 1rem; padding: 0.5rem; margin-top: 0.25rem; border: 1px solid #98a3ae; border-radius: 6px; }
-button { font-size: 1rem; padding: 0.5rem 1rem; margin-top: 1rem; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
-.nav-user button { margin-top: 0; }
-.error { color: var(--err); font-weight: 600; }
-.badge { display: inline-block; padding: 0.1rem 0.6rem; border-radius: 999px; font-weight: 600; color: #fff; }
-.badge { background: var(--err); }
+.nav-user button { margin: 0; width: auto; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+
+/* Errors stay visible without relying on color alone: bold text plus a left bar. */
+.error { color: var(--err); font-weight: 700; border-left: 4px solid var(--err); padding-left: 0.6rem; }
+
+/* Device badge: the words carry the meaning, color only reinforces it. */
+.badge { display: inline-block; padding: 0.15rem 0.8rem; border-radius: 999px; font-weight: 700; color: #fff; background: var(--err); }
 .badge[data-online="true"] { background: var(--ok); }
-.lit { color: var(--ok); }
-.reason { color: #5a6673; }
-table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: 0.4rem 0.25rem; border-bottom: 1px solid #e3e7eb; }
-td.value { font-size: 1.4rem; font-weight: 600; }
+.badge::before { content: "✕ "; }
+.badge[data-online="true"]::before { content: "✓ "; }
+.dev-age { color: var(--muted); margin: 0; }
+
+/* Light state: text plus a filled or empty dot. */
+.light { margin-bottom: 0.25rem; }
+.light-state { font-size: 2rem; }
+.light-state::before { content: "○ "; }
+.light-state[data-on="true"] { color: var(--ok); }
+.light-state[data-on="true"]::before { content: "● "; }
+.light-state[data-on="none"] { color: var(--muted); }
+.reason { color: var(--muted); font-size: 1.05rem; }
+
+table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
+th, td { text-align: left; padding: 0.4rem 0.25rem; }
+td.value { font-size: 1.5rem; font-weight: 700; }
+
+/* Auto / Manual and Encender / Apagar: the pressed button is filled and carries a check mark. */
+.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.75rem; }
+.controls button { margin: 0; }
+.controls button[aria-pressed="true"]::before { content: "✓ "; }
+.controls button[aria-pressed="false"] { background: transparent; color: var(--accent); border: 2px solid var(--accent); }
+
+.rule-editor { margin-top: 0.5rem; }
+.rule-form { border-top: 1px solid var(--line); padding-top: 0.5rem; }
+.rule-role { font-weight: 700; margin-bottom: 0.25rem; }
+
+.dashboard { display: block; }
+.status h2 { margin-bottom: 0.5rem; }
+
+/* Projector: 1280x720 read from a few meters away (QUAL-02). */
+@media (min-width: 1200px) {
+  :root { --pico-font-size: 125%; }
+  html { font-size: 125%; }
+  main.container { max-width: 1180px; }
+  .dashboard { display: grid; grid-template-columns: 17rem 1fr; gap: 1.5rem; align-items: start; }
+  .light-state { font-size: 3.2rem; }
+  td.value { font-size: 2rem; }
+  .badge { font-size: 1.15rem; }
+  .reason { font-size: 1.15rem; }
+}
+
+/* Phone: one column, full-width buttons, nothing wider than the screen (QUAL-02). */
+@media (max-width: 600px) {
+  main.container { padding-left: 0.75rem; padding-right: 0.75rem; }
+  .nav { flex-wrap: wrap; }
+  .nav-user { width: 100%; justify-content: space-between; }
+  .card { padding: 0.75rem; }
+  .controls { grid-template-columns: 1fr; }
+  button, [type="submit"] { width: 100%; }
+  .light-state { font-size: 2.2rem; }
+  td.value { font-size: 1.4rem; }
+  input, select { max-width: 100%; }
+  html, body { overflow-x: hidden; }
+}
