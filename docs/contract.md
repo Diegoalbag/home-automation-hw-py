@@ -20,7 +20,7 @@ Comprobación de alcance que el dispositivo envía al arrancar hasta recibir el 
 
 ## 3. `POST /api/device/sync`
 
-Cabecera obligatoria `X-Device-Token`. Falta o es incorrecta: 401. Servidor sin token configurado: 401 (falla cerrado). Cuerpo inválido: 422.
+Cabecera obligatoria `X-Device-Token`. El servidor busca el dispositivo cuyo nombre es `device_id` y compara el sha256 del token con `devices.token_hash` en tiempo constante. Dispositivo desconocido, token ausente o incorrecto: 401 (falla cerrado, sin distinguir los casos). Cuerpo inválido: 422.
 
 ### Petición
 
@@ -34,6 +34,7 @@ Cabecera obligatoria `X-Device-Token`. Falta o es incorrecta: 401. Servidor sin 
 | `lights[]` | lista, máximo 16 | Estado de las luces: `room_id`, `on`, `reason` (código de la sección 5) |
 | `events[]` | lista, máximo 16 | Eventos: `type`, `age_ms`; `boot` en el primer informe |
 | `diag` | objeto | Diagnóstico: `ticks`, `max_gap_ms`, `net_ok`, `net_fail`, `hc_fails`, `mem_free` |
+| `sim` | booleano, opcional | Solo el simulador (`tools/simulator.py`) envía `true`; el servidor lo guarda en `settings.device_source` y la interfaz lo rotula "simulador". La placa real no lo envía (vale `false`) |
 
 `max_gap_ms` es el mayor intervalo entre vueltas del bucle de control desde el último informe aceptado. Debe ser pequeño aunque la red falle.
 
@@ -43,13 +44,15 @@ Cabecera obligatoria `X-Device-Token`. Falta o es incorrecta: 401. Servidor sin 
 |-------|------|-------------|
 | `server_time` | texto | Hora UTC del servidor en ISO 8601 |
 | `config_version` | entero | Versión vigente en el servidor |
-| `config` | objeto | Solo cuando `config_version` del servidor difiere de la del dispositivo. Siempre el documento completo, nunca un parche |
+| `config` | objeto | Solo cuando `config_version` del servidor difiere de la del dispositivo, sea mayor o menor. Siempre el documento completo, nunca un parche. Compacto, mide menos de 3500 bytes (el dispositivo lee como mucho 4096) |
 
 ### Reglas
 
 - El servidor pone la hora y deduce el instante de cada lectura a partir de `age_ms`. El dispositivo nunca envía hora de reloj.
 - El modo Manual es estado deseado dentro de la configuración (`mode`, `manual_on`) y cada cambio incrementa `version`.
-- Un servidor que no guarda ningún documento de configuración (el backend actual) responde con la versión del propio dispositivo y sin `config`.
+- El servidor guarda el documento en la base de datos y lo construye con `build_device_config()`. Envía `config` siempre que la `config_version` del dispositivo difiera de `settings.config_version` (más antigua o más nueva); si coinciden, responde sin `config`.
+- Cada sincronización aceptada actualiza `devices` (`last_seen_at`, `online`, `applied_version`), `sensors.last_value` y `sensors.last_at` (hora del servidor menos `age_ms`; un `value` nulo conserva el anterior), `rooms.light_on`, `rooms.light_reason` y `rooms.light_at`, y `settings.device_source` (`sim` o `board`). Los ids de sensor o habitación desconocidos se ignoran. En la Fase 2 no se insertan filas en `readings`, `events` ni `alerts`.
+- El indicador "en línea" de la interfaz se calcula solo con `devices.last_seen_at`: en línea mientras la última señal tenga menos de 5 s.
 
 ## 4. Documento de configuración
 
@@ -156,6 +159,7 @@ La interfaz construye el texto en español a partir de estos códigos.
 | `sensors[].params` | `sensors.params_json` |
 | `version` | `settings.config_version` |
 | `sync_ms` | `settings.sync_ms` |
+| origen del último informe (`sim` o `board`) | `settings.device_source` |
 
 ## 7. Ejemplos
 

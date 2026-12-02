@@ -1,0 +1,250 @@
+"""Service layer for the house: device auth, config document, sync state, mode and manual switch.
+
+Sync SQLAlchemy only, no FastAPI import, so the web routes, the device endpoint, the
+simulator tests and later plans all call the same functions. Functions that change
+configuration bump settings.config_version in the same transaction (CTRL-01).
+"""
+import hashlib
+import json
+import secrets
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+from .models import Device, Room, Rule, Sensor, Setting
+
+# The badge turns "sin señal" when the last device report is at least this old (seconds).
+BADGE_OFFLINE_S = 5.0
+
+
+class RoomNotFound(LookupError):
+    pass
+
+
+def token_matches(given, token_hash):
+    """Fail closed: an empty token or hash never validates; compare sha256 in constant time."""
+    if not given or not token_hash:
+        return False
+    digest = hashlib.sha256(given.encode("utf-8")).hexdigest()
+    return secrets.compare_digest(digest, token_hash)
+
+
+def authenticate_device(session, name, token):
+    """The Device called `name` when the token matches its hash, else None (same for both failures)."""
+    device = session.scalar(select(Device).where(Device.name == name))
+    if device is None:
+        return None
+    if not token_matches(token, device.token_hash):
+        return None
+    return device
+
+
+def get_config_version(session):
+    return int(session.scalar(select(Setting.value).where(Setting.key == "config_version")))
+
+
+def bump_config_version(session):
+    """Add exactly 1 in SQL (integer cast, never a float). Does not commit: the caller's
+    change and the bump share one transaction; PostgreSQL's row lock serializes bumps."""
+    value = session.execute(
+        text(
+            "UPDATE settings SET value = (CAST(value AS integer) + 1)::text "
+            "WHERE key = 'config_version' RETURNING value"
+        )
+    ).scalar_one()
+    return int(value)
+
+
+def _num(x):
+    """A whole float becomes an int so the payload stays small and equals the seed document."""
+    if isinstance(x, float) and x.is_integer():
+        return int(x)
+    return x
+
+
+def build_device_config(session):
+    """The full document the device applies (same key set as shared/sala_config.json)."""
+    sync_ms = int(session.scalar(select(Setting.value).where(Setting.key == "sync_ms")))
+    sensors = []
+    for s in session.scalars(select(Sensor).order_by(Sensor.id)):
+        sensors.append(
+            {
+                "id": s.id,
+                "room_id": s.room_id,
+                "name": s.name,
+                "unit": s.unit,
+                "driver": s.driver,
+                "pin": s.pin,
+                "poll_ms": s.poll_ms,
+                "deadband": _num(s.deadband),
+                "params": json.loads(s.params_json),
+            }
+        )
+    rooms = []
+    for r in session.scalars(select(Room).order_by(Room.id)):
+        room = {
+            "id": r.id,
+            "name": r.name,
+            "light": {"pin": r.light_pin, "active_high": r.light_active_high},
+            "mode": r.mode,
+            "manual_on": r.manual_on,
+            "default_on": r.default_on,
+        }
+        rules = session.scalars(
+            select(Rule).where(Rule.room_id == r.id, Rule.enabled.is_(True)).order_by(Rule.role, Rule.position)
+        ).all()
+        if rules:
+            auto = {"require": [], "trigger": []}
+            for rule in rules:
+                auto[rule.role].append(
+                    {
+                        "sensor_id": rule.sensor_id,
+                        "op": rule.op,
+                        "threshold": _num(rule.threshold),
+                        "hyst": _num(rule.hysteresis),
+                    }
+                )
+            auto["hold_s"] = _num(r.hold_s)
+            auto["min_on_s"] = _num(r.min_on_s)
+            auto["min_off_s"] = _num(r.min_off_s)
+            room["auto"] = auto
+        rooms.append(room)
+    return {"version": get_config_version(session), "sync_ms": sync_ms, "sensors": sensors, "rooms": rooms}
+
+
+def record_sync(session, device, body, now):
+    """Store what the device reported. Only UPDATE/upsert: readings, events and alerts are Phase 3.
+
+    Does not commit. Unknown sensor or room ids are skipped, a null value keeps last_value.
+    """
+    device.last_seen_at = now
+    device.online = True
+    device.applied_version = body.config_version
+
+    sensors = {s.id: s for s in session.scalars(select(Sensor).where(Sensor.device_id == device.id))}
+    for reading in body.readings:
+        sensor = sensors.get(reading.sensor_id)
+        if sensor is None or reading.value is None:
+            continue
+        sensor.last_value = reading.value
+        sensor.last_at = now - timedelta(milliseconds=reading.age_ms)
+
+    rooms = {r.id: r for r in session.scalars(select(Room).where(Room.device_id == device.id))}
+    for light in body.lights:
+        room = rooms.get(light.room_id)
+        if room is None:
+            continue
+        room.light_on = light.on
+        room.light_reason = light.reason
+        room.light_at = now
+
+    stmt = pg_insert(Setting).values(key="device_source", value="sim" if body.sim else "board")
+    session.execute(stmt.on_conflict_do_update(index_elements=[Setting.key], set_={"value": stmt.excluded.value}))
+
+
+def _room_for_update(session, room_id):
+    room = session.scalar(select(Room).where(Room.id == room_id).with_for_update())
+    if room is None:
+        raise RoomNotFound(room_id)
+    return room
+
+
+def set_room_mode(session, room_id, mode):
+    """Change a room's mode. Returns the new config version, or None when nothing changed."""
+    if mode not in ("auto", "manual"):
+        raise ValueError("Modo no válido: debe ser Auto o Manual")
+    room = _room_for_update(session, room_id)
+    if room.mode == mode:
+        session.rollback()
+        return None
+    room.mode = mode
+    version = bump_config_version(session)
+    session.commit()
+    return version
+
+
+def set_manual_on(session, room_id, on):
+    """Turn a Manual room's light on or off. Returns the new version, or None when unchanged."""
+    room = _room_for_update(session, room_id)
+    if room.mode != "manual":
+        session.rollback()
+        raise ValueError("Cambia la habitación a Manual primero")
+    on = bool(on)
+    if room.manual_on == on:
+        session.rollback()
+        return None
+    room.manual_on = on
+    version = bump_config_version(session)
+    session.commit()
+    return version
+
+
+def _age_s(now, then):
+    if then is None:
+        return None
+    return max(0, int((now - then).total_seconds()))
+
+
+def snapshot(session, now=None):
+    """Everything the dashboard shows. `online` comes only from last_seen_at, never the column."""
+    now = now or datetime.now(timezone.utc)
+    device = session.scalar(select(Device).order_by(Device.id).limit(1))
+    source = session.scalar(select(Setting.value).where(Setting.key == "device_source"))
+    online = (
+        device is not None
+        and device.last_seen_at is not None
+        and (now - device.last_seen_at).total_seconds() < BADGE_OFFLINE_S
+    )
+    dev = {
+        "name": device.name if device else None,
+        "online": bool(online),
+        "age_s": _age_s(now, device.last_seen_at) if device else None,
+        "source": source,
+        "applied_version": device.applied_version if device else None,
+        "config_version": get_config_version(session),
+    }
+    rooms = []
+    for r in session.scalars(select(Room).order_by(Room.id)):
+        rules = session.scalars(select(Rule).where(Rule.room_id == r.id).order_by(Rule.role, Rule.position, Rule.id))
+        rooms.append(
+            {
+                "id": r.id,
+                "name": r.name,
+                "mode": r.mode,
+                "manual_on": r.manual_on,
+                "default_on": r.default_on,
+                "light_on": r.light_on,
+                "light_reason": r.light_reason,
+                "light_age_s": _age_s(now, r.light_at),
+                "hold_s": _num(r.hold_s),
+                "min_on_s": _num(r.min_on_s),
+                "min_off_s": _num(r.min_off_s),
+                "rules": [
+                    {
+                        "id": x.id,
+                        "role": x.role,
+                        "position": x.position,
+                        "sensor_id": x.sensor_id,
+                        "op": x.op,
+                        "threshold": _num(x.threshold),
+                        "hysteresis": _num(x.hysteresis),
+                    }
+                    for x in rules
+                ],
+            }
+        )
+    sensors = [
+        {
+            "id": s.id,
+            "room_id": s.room_id,
+            "name": s.name,
+            "unit": s.unit,
+            "driver": s.driver,
+            "enabled": s.enabled,
+            "value": s.last_value,
+            "age_s": _age_s(now, s.last_at),
+        }
+        for s in session.scalars(select(Sensor).order_by(Sensor.id))
+    ]
+    return {"server_time": now.isoformat(), "device": dev, "rooms": rooms, "sensors": sensors}

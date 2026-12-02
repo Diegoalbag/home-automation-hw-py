@@ -1,9 +1,10 @@
 import asyncio
+import hashlib
 import time
 
 import pytest
 
-from backend.app.main import _token_valid
+from backend.app.control import token_matches
 from firmware import httpmini
 from tests.conftest import free_port, lan_ip
 
@@ -11,7 +12,7 @@ GOOD = {"X-Device-Token": "test-token"}
 
 
 def _body(**over):
-    b = {"device_id": "esp32-sala", "config_version": 1, "uptime_ms": 1234}
+    b = {"device_id": "casa-sala", "config_version": 1, "uptime_ms": 1234}
     b.update(over)
     return b
 
@@ -32,13 +33,13 @@ def test_ping_via_lan_ip(backend_server):
     assert status == 200 and obj["ok"] is True
 
 
-def test_sync_ok_echoes_version(backend_server):
+def test_sync_ok_same_version_has_no_config(backend_server):
     host, port = backend_server
     status, obj = asyncio.run(
-        httpmini.request(host, port, "POST", "/api/device/sync", _body(config_version=7), GOOD)
+        httpmini.request(host, port, "POST", "/api/device/sync", _body(config_version=1), GOOD)
     )
     assert status == 200
-    assert obj["config_version"] == 7
+    assert obj["config_version"] == 1
     assert "config" not in obj
     assert "server_time" in obj
 
@@ -57,6 +58,14 @@ def test_sync_missing_token_401(backend_server):
     assert status == 401
 
 
+def test_sync_unknown_device_401(backend_server):
+    host, port = backend_server
+    status, _ = asyncio.run(
+        httpmini.request(host, port, "POST", "/api/device/sync", _body(device_id="otra-placa"), GOOD)
+    )
+    assert status == 401
+
+
 def test_sync_bad_body_422(backend_server):
     host, port = backend_server
     status, _ = asyncio.run(
@@ -65,10 +74,14 @@ def test_sync_bad_body_422(backend_server):
     assert status == 422
 
 
-def test_token_valid_fails_closed_when_unset():
-    assert _token_valid("x", "") is False
-    assert _token_valid(None, "x") is False
-    assert _token_valid("x", "x") is True
+def test_token_matches_fails_closed():
+    digest = hashlib.sha256(b"test-token").hexdigest()
+    assert token_matches("test-token", "") is False
+    assert token_matches("", digest) is False
+    assert token_matches(None, digest) is False
+    assert token_matches("test-token", None) is False
+    assert token_matches("nope", digest) is False
+    assert token_matches("test-token", digest) is True
 
 
 def test_blackhole_times_out_without_stalling_loop():

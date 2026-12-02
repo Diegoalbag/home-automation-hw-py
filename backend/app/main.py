@@ -1,15 +1,16 @@
 """Casa Domótica backend (Phase 1 skeleton): /ping and POST /api/device/sync."""
 import logging
-import os
-import secrets
 import socket
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
+
+from . import control
+from .db import make_engine, make_sessionmaker
 
 # Secrets live in the git-ignored env file at the repo root; values already in
 # the process environment win (load_dotenv does not override by default).
@@ -36,9 +37,12 @@ def _primary_ip():
 @asynccontextmanager
 async def lifespan(app):
     log.info("Casa Domótica escuchando en http://%s:8000", _primary_ip())
-    if not os.environ.get("DEVICE_TOKEN", ""):
-        log.warning("DEVICE_TOKEN no está definido: /api/device/sync responderá 401 siempre")
-    yield
+    app.state.engine = make_engine()
+    app.state.sessions = make_sessionmaker(app.state.engine)
+    try:
+        yield
+    finally:
+        app.state.engine.dispose()
 
 
 app = FastAPI(title="Casa Domótica", lifespan=lifespan)
@@ -79,6 +83,7 @@ class SyncRequest(BaseModel):
     lights: list[LightState] = Field(default_factory=list, max_length=16)
     events: list[DeviceEvent] = Field(default_factory=list, max_length=16)
     diag: Diag | None = None
+    sim: bool = False  # only the simulator sends true (DEV-05)
 
 
 class SyncResponse(BaseModel):
@@ -87,25 +92,25 @@ class SyncResponse(BaseModel):
     config: dict | None = None
 
 
-def _token_valid(given, expected):
-    """Fail closed: an unset server token or a missing header never validates."""
-    if not expected or given is None:
-        return False
-    return secrets.compare_digest(given.encode("utf-8"), expected.encode("utf-8"))
-
-
 @app.get("/ping")
 def ping(dev: str | None = None, up: int | None = None):
     # dev / up are ignored here; they show up in the access log as cold-boot evidence.
     return {"ok": True, "t": _utc_iso()}
 
 
-@app.post("/api/device/sync", response_model=SyncResponse, response_model_exclude_none=True)
-def device_sync(body: SyncRequest, x_device_token: str | None = Header(default=None)):
-    if not _token_valid(x_device_token, os.environ.get("DEVICE_TOKEN", "")):
-        raise HTTPException(status_code=401, detail="unauthorized")
+@app.post("/api/device/sync", response_model=SyncResponse, response_model_exclude_unset=True)
+def device_sync(request: Request, body: SyncRequest, x_device_token: str | None = Header(default=None)):
+    with request.app.state.sessions() as session:
+        device = control.authenticate_device(session, body.device_id, x_device_token)
+        if device is None:
+            raise HTTPException(status_code=401, detail="unauthorized")
+        control.record_sync(session, device, body, datetime.now(timezone.utc))
+        version = control.get_config_version(session)
+        # The document goes out whenever the versions differ (older or newer), never a patch.
+        config = control.build_device_config(session) if body.config_version != version else None
+        session.commit()
     diag = body.diag.model_dump_json() if body.diag is not None else "{}"
     log.info("sync device=%s v=%d up=%d diag=%s", body.device_id, body.config_version, body.uptime_ms, diag)
-    # No config document is held in this phase: answer with the device's own version
-    # ("versions match, no config sent").
-    return SyncResponse(server_time=_utc_iso(), config_version=body.config_version)
+    if config is None:
+        return SyncResponse(server_time=_utc_iso(), config_version=version)
+    return SyncResponse(server_time=_utc_iso(), config_version=version, config=config)
