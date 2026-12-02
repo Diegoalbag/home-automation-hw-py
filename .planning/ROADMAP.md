@@ -92,9 +92,17 @@ Plans:
 
 Plans:
 
-- [ ] 02-01: Backend core: auth (pwdlib with a session cookie), `POST /api/device/sync` with the device token and config versioning, `build_device_config()`, seed file, and the simulator with an outage mode
-- [ ] 02-02: Spanish dashboard: vendored Pico, HTMX and Chart.js, a live SSE view (snapshot, then deltas), room cards with Auto/Manual, a manual switch and the rule editor, the online badge and reason text
-- [ ] 02-03: Firmware: config store in flash with atomic writes, an asyncio sync client separate from the control loop, a known-network list with reconnect, a host setting changeable with one command, and offline and reboot tests on the breadboard
+**Wave 1**
+
+- [ ] 02-01-PLAN.md — Blocking package approval first (six PyPI pins + three vendored browser files for the whole phase; the user chose "Approve all" during planning on 2026-12-02 and confirms at the checkpoint, reply recorded verbatim), then the tracer: `tools/simulator.py` → database-backed `POST /api/device/sync` (token checked against `devices.token_hash`) → reported state in PostgreSQL → a Manual switch bumps `config_version` → the simulator follows within 2.5 s; then register/login/logout with pwdlib Argon2id and a signed session cookie, protected house page and `/api/state`, Spanish pages (wave 1, one blocking approval)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 02-02-PLAN.md — Live Spanish dashboard: SSE stream (snapshot, then deltas) proven against the simulator process, Auto/Manual and manual switch with HTMX swaps and no-JS fallback, Spanish reason text from the reported code, rule editor with Spanish validation, vendored Pico/HTMX/Chart.js checked against npm integrity, projector and phone styling, offline-asset tests, then the [HUMAN] offline/projector/phone screenshots (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion; its bench checkpoint also needs Plans 01-05 and 01-06)*
+
+- [ ] 02-03-PLAN.md — Firmware obeys the app and survives without it: `firmware/cfgstore.py` merges only behaviour keys (never pins) and saves atomically on version change, server change → firmware pin within 2.5 s on the laptop harness, offline boot from flash, Wi-Fi rejoin through the known-network list, backend return without restart, contract section 8, then the [HUMAN] breadboard session (needs Plans 01-05, 01-06 and 02-02) (wave 3)
 
 ### Phase 3: Alerts, History and Reports
 

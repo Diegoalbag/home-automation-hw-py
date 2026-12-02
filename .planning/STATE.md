@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.29.0
-current_phase: 01
-current_phase_name: Print Started and Hotspot Proven
+current_phase: 2
+current_phase_name: "Core Loop: The App Controls the House"
 status: executing
 stopped_at: Completed 01-04-PLAN.md
-last_updated: "2026-11-15T19:25:37.507Z"
-last_activity: 2026-11-15
+last_updated: "2026-12-02T20:10:46.709Z"
+last_activity: 2026-11-16
 last_activity_desc: Phase 01 execution started
-state_head: 72cfd9061c640e7b52fc876689c770e1212d1aa0
+state_head: 057fd9e2b12c192b10f336ddc025e1b77b4cafbd
 progress:
   total_phases: 4
   completed_phases: 0
-  total_plans: 6
+  total_plans: 9
   completed_plans: 4
 ---
 
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-11-09)
 
 ## Current Position
 
-Phase: 01 (Print Started and Hotspot Proven) — EXECUTING
+Phase: 2 (Core Loop: The App Controls the House) — READY TO EXECUTE
 Plan: 2 of 6
 Status: Ready to execute
-Last activity: 2026-11-15 — Phase 01 execution started
+Last activity: 2026-11-16 - Completed quick task 261116-l52: Borrador inicial de la documentación formal
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -93,6 +93,12 @@ None yet.
 - [Phase 1]: ESP32 variant unknown: run `esptool chip-id` first (flash offset and ADC1 pins depend on it).
 - [Phase 1]: Printer model, bed size and availability unknown: confirm before slicing; print fallback decision by end of Day 2.
 - [Phase 1]: Hotspot path untested on the real phone (2.4 GHz, client isolation, macOS firewall): gate before feature work.
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 261116-l52 | Borrador inicial de la documentación formal (16 secciones, .md + .docx) | 2026-11-16 | (sin commit) | [261116-l52-borrador-inicial-de-la-documentacion-for](./quick/261116-l52-borrador-inicial-de-la-documentacion-for/) |
 
 ## Deferred Items
 
