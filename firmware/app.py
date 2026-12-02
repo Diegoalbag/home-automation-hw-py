@@ -11,9 +11,12 @@ try:
 except ImportError:
     import ujson as json
 
+import cfgstore
 import engine
 import httpmini
 import net
+
+CFG_PATH = "sala_config.json"
 
 _MP = hasattr(time, "ticks_ms")
 _clk = [0, 0]  # MicroPython: last ticks_ms, accumulated ms (non-wrapping)
@@ -43,6 +46,7 @@ def new_stats():
         "net_ok": 0,
         "net_fail": 0,
         "hc_fails": 0,
+        "cfg_saves": 0,
         "mem_gc_min": -1,  # lowest free heap measured right after a gc.collect() (Plan 01-05 gate)
         "boot_ms": now_ms(),
     }
@@ -181,6 +185,24 @@ def report(dev, cfg, rooms, sensors, stats):
     }
 
 
+def apply_response(cfg, obj, stats):
+    """Merge a `config` of a different version into the running document and keep it in flash."""
+    if not isinstance(obj, dict):
+        return
+    new = obj.get("config")
+    if not isinstance(new, dict) or new.get("version") == cfg.get("version"):
+        return
+    if not cfgstore.merge(cfg, new):
+        print("cfg rechazada")
+        return
+    try:
+        cfgstore.save(cfg, CFG_PATH)
+        stats["cfg_saves"] += 1
+    except Exception as e:
+        print("cfg sin guardar", repr(e))
+    print("cfg v=%s" % cfg.get("version"))
+
+
 async def _net_body(cfg, dev, rooms, sensors, stats):
     host = dev["backend_host"]
     port = dev["backend_port"]
@@ -210,7 +232,7 @@ async def _net_body(cfg, dev, rooms, sensors, stats):
     headers = {"X-Device-Token": dev["device_token"]}
     while True:
         try:
-            st, _ = await httpmini.request(
+            st, obj = await httpmini.request(
                 host,
                 port,
                 "POST",
@@ -222,11 +244,13 @@ async def _net_body(cfg, dev, rooms, sensors, stats):
             if st == 200:
                 stats["net_ok"] += 1
                 stats["gap_win"] = 0
+                apply_response(cfg, obj, stats)
             else:
                 print("sync status", st)
         except Exception as e:
             stats["net_fail"] += 1
             print("net fail sync", repr(e))
+        obj = None
         _note_heap(stats)
         await sleep_ms(cfg.get("sync_ms", 1000))
 
@@ -282,7 +306,7 @@ def run():
         machine.freq(160000000)  # 160 MHz when the port allows it (RESEARCH addendum section 8)
     except Exception:
         pass
-    cfg = load_json("sala_config.json")
+    cfg = cfgstore.load(CFG_PATH)
     if cfg is None:
         raise OSError("falta sala_config.json")
     dev = load_json("device_config.json")

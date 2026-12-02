@@ -30,6 +30,7 @@ MODULES = [
     "firmware/drivers.py",
     "firmware/pins.py",
     "firmware/httpmini.py",
+    "firmware/cfgstore.py",
 ]
 # Archivos que se copian tal cual; main.py se queda como fuente porque la placa lo ejecuta al arrancar.
 PLAIN = ["shared/sala_config.json", "firmware/main.py"]

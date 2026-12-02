@@ -22,6 +22,7 @@ MODULES = {
     "drivers": "firmware/drivers.py",
     "pins": "firmware/pins.py",
     "httpmini": "firmware/httpmini.py",
+    "cfgstore": "firmware/cfgstore.py",
 }
 PLAIN = ["shared/sala_config.json", "firmware/main.py"]
 
@@ -138,7 +139,7 @@ def test_deploy_ships_mpy_and_removes_stale_py(cfg):
     assert ":device_config.json" in argv and str(cfg) in argv
     assert argv[-1] == "reset"
     compiles = [l for l in res.stdout.splitlines() if l.startswith("mpy-cross:")]
-    assert len(compiles) == 7
+    assert len(compiles) == len(MODULES)
     for name in MODULES:
         assert any(("-s %s.py" % name) in l for l in compiles), name
 

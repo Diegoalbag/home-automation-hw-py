@@ -11,15 +11,20 @@ import importlib
 import json
 import py_compile
 import sys
+import time
 import types
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
+
+from backend.app import control
+from backend.app.models import Rule
 
 ROOT = Path(__file__).resolve().parents[1]
 FIRMWARE = ROOT / "firmware"
 SHARED = ROOT / "shared"
-FW_MODULES = ("app", "net", "httpmini", "engine", "drivers")
+FW_MODULES = ("app", "net", "httpmini", "engine", "drivers", "cfgstore")
 
 
 # ---------------------------------------------------------------- fakes
@@ -136,8 +141,8 @@ class FakePin:
 
 
 @pytest.fixture
-def fw(monkeypatch):
-    """Fresh import of firmware/app.py with a fake `network` module."""
+def fw(monkeypatch, tmp_path):
+    """Fresh import of firmware/app.py with a fake `network` module; the saved document goes to tmp_path."""
     for name in FW_MODULES:
         monkeypatch.delitem(sys.modules, name, raising=False)
     monkeypatch.setitem(sys.modules, "network", make_fake_network())
@@ -145,6 +150,7 @@ def fw(monkeypatch):
     monkeypatch.syspath_prepend(str(FIRMWARE))
     importlib.invalidate_caches()
     app = importlib.import_module("app")
+    app.CFG_PATH = str(tmp_path / "sala_config.json")  # no test ever writes into the repo
     yield app
     for name in FW_MODULES:
         sys.modules.pop(name, None)
@@ -179,6 +185,26 @@ def build_fake(app, cfg, dark, hand, motion=0.0):
     pin = FakePin()
     rooms = [app.make_room(cfg["rooms"][0], pin)]
     return drivers, sensors, rooms, pin
+
+
+async def run_scenario(scenario, *coros):
+    """Run `coros` in the background until the `scenario` coroutine finishes, then stop them."""
+    tasks = [asyncio.ensure_future(c) for c in coros]
+    try:
+        await scenario
+    finally:
+        for t in tasks:
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
+def device_cfg(backend_server, **extra):
+    dev = json.loads((FIRMWARE / "device_config.example.json").read_text())
+    dev["backend_host"], dev["backend_port"] = backend_server
+    dev["device_token"] = "test-token"
+    dev.pop("networks")
+    dev.update(extra)
+    return dev
 
 
 async def run_for(seconds, *coros):
@@ -323,6 +349,218 @@ def test_hold_then_off_on_fake_hardware(fw):
     assert rooms[0]["reason"] == "auto:idle"
 
 
+
+# ---------------------------------------------------------------- server config reaches the board (Plan 02-03)
+
+def bright_value(cfg):
+    """An LDR reading above the release value of the require rule, so Auto keeps the light off."""
+    rule = cfg["rooms"][0]["auto"]["require"][0]
+    return rule["threshold"] + rule.get("hyst", 0) + 1
+
+
+def test_manual_switch_in_app_drives_firmware_pin(fw, backend_server, db_session):
+    cfg = sala()
+    original = copy.deepcopy(cfg)
+    dark, hand, far, _ = levels(cfg)
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, bright_value(cfg), far)
+    stats = fw.new_stats()
+    dev = device_cfg(backend_server)
+    seen = {}
+
+    def change():
+        control.set_room_mode(db_session, 1, "manual")
+        control.set_manual_on(db_session, 1, True)
+
+    async def scenario():
+        await asyncio.sleep(1.5)
+        assert pin.v == 0
+        t0 = time.monotonic()
+        await asyncio.to_thread(change)
+        while time.monotonic() - t0 < 2.5 and pin.v != 1:
+            await asyncio.sleep(0.05)
+        seen["dt"] = time.monotonic() - t0
+        seen["pin"] = pin.v
+        seen["reason"] = rooms[0]["reason"]
+
+    asyncio.run(
+        run_scenario(
+            scenario(),
+            fw.control_loop(rooms, sensors, stats),
+            fw.net_task(cfg, dev, rooms, sensors, stats),
+        )
+    )
+    assert seen["pin"] == 1, "the light did not follow the Manual switch within 2.5 s"
+    assert seen["reason"] == "manual"
+    saved = json.loads(Path(fw.CFG_PATH).read_text())
+    assert saved["version"] == control.get_config_version(db_session)
+    assert saved["rooms"][0]["mode"] == "manual" and saved["rooms"][0]["manual_on"] is True
+    assert saved["sensors"] == original["sensors"]
+    assert [r["light"] for r in saved["rooms"]] == [r["light"] for r in original["rooms"]]
+    assert 1 <= stats["cfg_saves"] <= 2
+    assert not Path(fw.CFG_PATH + ".tmp").exists()
+
+
+def test_threshold_edit_applies_without_reboot(fw, backend_server, db_session):
+    cfg = sala()
+    dark, hand, far, _ = levels(cfg)
+    reading = bright_value(cfg)
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, reading, hand)  # a hand is present
+    stats = fw.new_stats()
+    dev = device_cfg(backend_server)
+    ldr = sensor_ids(cfg)[0]
+    seen = {}
+
+    def edit():
+        rule = db_session.scalar(select(Rule).where(Rule.room_id == 1, Rule.role == "require", Rule.sensor_id == ldr))
+        rule.threshold = reading + 1000
+        control.bump_config_version(db_session)
+        db_session.commit()
+
+    async def scenario():
+        await asyncio.sleep(1.5)
+        seen["before"] = pin.v
+        t0 = time.monotonic()
+        await asyncio.to_thread(edit)
+        while time.monotonic() - t0 < 2.5 and pin.v != 1:
+            await asyncio.sleep(0.05)
+        seen["pin"] = pin.v
+        seen["reason"] = rooms[0]["reason"]
+
+    asyncio.run(
+        run_scenario(
+            scenario(),
+            fw.control_loop(rooms, sensors, stats),
+            fw.net_task(cfg, dev, rooms, sensors, stats),
+        )
+    )
+    assert seen["before"] == 0
+    assert seen["pin"] == 1, "the new threshold was not applied within 2.5 s"
+    assert seen["reason"] == "auto:trigger"
+
+
+def test_cfgstore_merge_keeps_hardware(fw):
+    cs = fw.cfgstore
+    cur = sala()
+    for i, s in enumerate(cur["sensors"]):
+        s["pin"] = 10 + i
+    cur["rooms"][0]["light"]["pin"] = 20
+    hardware = copy.deepcopy((cur["sensors"], cur["rooms"][0]["light"]))
+    room_ref = cur["rooms"][0]
+
+    new = copy.deepcopy(cur)
+    new["version"] = 5
+    new["sync_ms"] = 2000
+    for s in new["sensors"]:
+        s["pin"] = 99
+        s["driver"] = "other"
+    new["sensors"].append({"id": 77, "driver": "adc", "pin": 1})
+    new["rooms"][0]["light"] = {"pin": 98, "active_high": False}
+    new["rooms"][0]["mode"] = "manual"
+    new["rooms"][0]["manual_on"] = True
+    new["rooms"].append({"id": 99, "mode": "auto", "light": {"pin": 3}})
+    assert cs.merge(cur, new) is True
+    assert (cur["sensors"], cur["rooms"][0]["light"]) == hardware
+    assert cur["rooms"][0] is room_ref  # the control loop holds this dict
+    assert cur["rooms"][0]["mode"] == "manual" and cur["rooms"][0]["manual_on"] is True
+    assert len(cur["rooms"]) == 1
+    assert cur["version"] == 5 and cur["sync_ms"] == 2000
+
+    # Invalid documents change nothing.
+    before = copy.deepcopy(cur)
+    bad_version = copy.deepcopy(new)
+    del bad_version["version"]
+    bad_mode = copy.deepcopy(new)
+    bad_mode["version"] = 6
+    bad_mode["rooms"][0]["mode"] = "x"
+    bad_op = copy.deepcopy(new)
+    bad_op["version"] = 7
+    bad_op["rooms"][0]["auto"]["require"][0]["op"] = "!="
+    for bad in (bad_version, bad_mode, bad_op, "texto", None, {"version": 8, "rooms": "no"}):
+        assert cs.merge(cur, bad) is False
+        assert cur == before
+
+    # sync_ms is clamped to 500..60000.
+    for given, want in ((100, 500), (999999, 60000), (1500, 1500)):
+        doc = copy.deepcopy(new)
+        doc["version"] = 10
+        doc["sync_ms"] = given
+        assert cs.merge(cur, doc) is True
+        assert cur["sync_ms"] == want
+
+    # A room that arrives without rules loses its `auto` and follows default_on.
+    doc = copy.deepcopy(new)
+    doc["version"] = 11
+    doc["rooms"][0]["mode"] = "auto"
+    del doc["rooms"][0]["auto"]
+    assert "auto" in cur["rooms"][0]
+    assert cs.merge(cur, doc) is True
+    assert "auto" not in cur["rooms"][0]
+
+
+def test_cfgstore_save_and_load_fallback(fw, tmp_path, monkeypatch):
+    cs = fw.cfgstore
+    doc = sala()
+    path = str(tmp_path / "doc.json")
+    cs.save(doc, path)
+    assert cs.load(path) == doc
+    assert not Path(path + ".tmp").exists()
+
+    only_tmp = str(tmp_path / "solo-tmp.json")
+    Path(only_tmp + ".tmp").write_text(json.dumps(doc))
+    assert cs.load(only_tmp) == doc
+
+    broken = str(tmp_path / "roto.json")
+    Path(broken).write_text("{no es json")
+    Path(broken + ".tmp").write_text(json.dumps(doc))
+    assert cs.load(broken) == doc
+
+    no_lists = str(tmp_path / "vacio.json")
+    Path(no_lists).write_text(json.dumps({"version": 1}))
+    assert cs.load(no_lists) is None
+    assert cs.load(str(tmp_path / "no-existe.json")) is None
+
+    # FAT refuses to rename over an existing file: save must still leave one valid main file.
+    real_rename = cs.os.rename
+
+    def fat_rename(src, dst):
+        if Path(dst).exists():
+            raise OSError(17, "File exists")
+        real_rename(src, dst)
+
+    monkeypatch.setattr(cs.os, "rename", fat_rename)
+    newer = copy.deepcopy(doc)
+    newer["version"] = 42
+    cs.save(newer, path)
+    assert json.loads(Path(path).read_text())["version"] == 42
+    assert not Path(path + ".tmp").exists()
+
+
+def test_config_saved_only_on_version_change(fw, capsys):
+    cfg = sala()
+    stats = fw.new_stats()
+
+    def response(version, mode="manual"):
+        doc = sala()
+        doc["version"] = version
+        doc["rooms"][0]["mode"] = mode
+        return {"config_version": version, "config": doc}
+
+    fw.apply_response(cfg, response(2), stats)
+    assert stats["cfg_saves"] == 1 and cfg["version"] == 2
+    fw.apply_response(cfg, response(2), stats)
+    assert stats["cfg_saves"] == 1
+    fw.apply_response(cfg, response(3), stats)
+    assert stats["cfg_saves"] == 2 and cfg["version"] == 3
+    fw.apply_response(cfg, {"ok": True}, stats)  # no config in the answer
+    fw.apply_response(cfg, None, stats)
+    assert stats["cfg_saves"] == 2
+
+    fw.apply_response(cfg, response(9, mode="x"), stats)  # invalid: rejected, current one keeps running
+    assert stats["cfg_saves"] == 2 and cfg["version"] == 3
+    lines = capsys.readouterr().out.splitlines()
+    assert "cfg v=2" in lines and "cfg v=3" in lines and "cfg rechazada" in lines
+
+
 # ---------------------------------------------------------------- structure
 
 def _parse(path):
@@ -342,7 +580,7 @@ def test_control_loop_never_awaits_network():
         assert isinstance(f, ast.Name) and f.id == "sleep_ms", "control_loop awaits only sleep_ms"
     for n in ast.walk(fn):
         if isinstance(n, ast.Name):
-            assert n.id not in ("httpmini", "net"), "control_loop must not touch the network modules"
+            assert n.id not in ("httpmini", "net", "cfgstore"), "control_loop must not touch the network or flash modules"
         if isinstance(n, ast.Attribute):
             assert n.attr not in ("request", "connect_known"), "control_loop must not call the network"
 
