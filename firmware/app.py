@@ -47,6 +47,7 @@ def new_stats():
         "net_fail": 0,
         "hc_fails": 0,
         "cfg_saves": 0,
+        "wifi_drops": 0,
         "mem_gc_min": -1,  # lowest free heap measured right after a gc.collect() (Plan 01-05 gate)
         "boot_ms": now_ms(),
     }
@@ -203,15 +204,28 @@ def apply_response(cfg, obj, stats):
     print("cfg v=%s" % cfg.get("version"))
 
 
+async def _join(dev):
+    await net.connect_known(dev["networks"], per_net_s=dev.get("join_s", 15), hostname=dev.get("device_id"))
+
+
+async def _rejoin_if_dropped(dev, stats):
+    """When the Wi-Fi link is gone, say so and walk the known-network list again."""
+    if dev.get("networks") and not net.is_up():
+        stats["wifi_drops"] += 1
+        print("net perdida")
+        await _join(dev)
+
+
 async def _net_body(cfg, dev, rooms, sensors, stats):
     host = dev["backend_host"]
     port = dev["backend_port"]
     tmo = dev.get("timeout_s", 3)
     if dev.get("networks"):
-        await net.connect_known(dev["networks"], hostname=dev.get("device_id"))
+        await _join(dev)
     # Boot phase: GET /ping until the backend answers (cold-boot evidence in its log).
     while True:
         try:
+            await _rejoin_if_dropped(dev, stats)
             st, _ = await httpmini.request(
                 host,
                 port,
@@ -232,6 +246,7 @@ async def _net_body(cfg, dev, rooms, sensors, stats):
     headers = {"X-Device-Token": dev["device_token"]}
     while True:
         try:
+            await _rejoin_if_dropped(dev, stats)
             st, obj = await httpmini.request(
                 host,
                 port,

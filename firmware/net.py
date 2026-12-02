@@ -23,6 +23,14 @@ def _ap_active():
         return None
 
 
+def is_up():
+    """True while the station interface holds a Wi-Fi connection."""
+    try:
+        return network.WLAN(network.STA_IF).isconnected()
+    except (AttributeError, OSError):
+        return False
+
+
 async def connect_known(networks, per_net_s=15, hostname=None):
     try:
         network.WLAN(network.AP_IF).active(False)  # fresh installs start an open-password AP

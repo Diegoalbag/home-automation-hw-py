@@ -271,3 +271,17 @@ Respuesta con una versión nueva (documento completo):
   }
 }
 ```
+
+## 8. Aplicación de la configuración en el dispositivo
+
+Qué hace la placa con el `config` de la sección 3 y cómo lo conserva (Plan 02-03). El dispositivo trata el documento recibido como entrada no confiable.
+
+- Del `config` el dispositivo toma solo `version`, `sync_ms` (limitado a 500..60000 ms) y, por cada habitación con el mismo `id`, `mode`, `manual_on`, `default_on` y `auto`. Una habitación que llega sin `auto` pierde las reglas y sigue `default_on`.
+- Los pines (`pin`, `echo_pin`), los drivers, `active_high` y la lista de sensores salen solo del `sala_config.json` desplegado. Cambiar el hardware significa editar ese archivo y volver a desplegar (`tools/device.py deploy`). Las habitaciones que solo existen en el documento recibido se ignoran.
+- Aplica cualquier versión distinta de la suya, mayor o menor. Un documento inválido (sin `version` entera, con `mode` distinto de `auto` o `manual`, con un `op` fuera de `<`, `<=`, `>`, `>=`, `==` o con un umbral no numérico) se rechaza, se imprime `cfg rechazada` y sigue corriendo el documento actual.
+- Cada versión nueva aceptada se guarda en la memoria flash como `sala_config.json`: primero se escribe `sala_config.json.tmp` y después se renombra sobre el archivo principal (si el sistema de archivos no deja renombrar sobre uno existente, se borra el principal y se renombra de nuevo). Solo se escribe cuando cambia la versión, nunca en cada sincronización. Se imprime `cfg v=<versión>`.
+- Al arrancar, antes de cualquier actividad de red, la placa carga ese documento (si el principal falta o no se puede leer, usa el `.tmp`) y el bucle de control ya enciende o apaga según el último modo guardado. La luz nunca espera al Wi-Fi ni al backend.
+- Al perderse el Wi-Fi se imprime `net perdida` y la placa vuelve a unirse recorriendo su lista de redes conocidas en orden (primero el hotspot, después la red de respaldo). Si el backend rechaza o no contesta, la sincronización se reintenta cada `sync_ms` sin reiniciar.
+- La salida serie solo muestra SSID, IP, versiones y contadores; nunca el token del dispositivo ni una contraseña de Wi-Fi (D-13).
+- La dirección del backend se cambia con `tools/device.py set-host <ip>` (una sola llamada a mpremote) y la placa se reinicia.
+- `device_config.json` admite la clave opcional `join_s` (segundos de espera por red al unirse, 15 por omisión).
