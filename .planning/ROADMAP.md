@@ -125,9 +125,17 @@ Plans:
 
 Plans:
 
-- [ ] 03-01: Storage and alerts: downsampled readings, events, the timeline, the alert engine (offline watchdog, out-of-range, stale, deduplication, auto-resolve), and the alert list with acknowledgement
-- [ ] 03-02: Parametrización: the sensor configuration editor with live values, the global parameters editor, Spanish form validation everywhere, and config-version bumps reaching the device
-- [ ] 03-03: History with filters and pagination, a Chart.js chart per sensor, the printable report, the demo-history seeder labelled "simulado", and generated design artifacts (ER, pin table, flow, renders, screenshots)
+**Wave 1**
+
+- [ ] 03-01-PLAN.md — Storage and alerts. Tracer first: simulator silence → watchdog in the server → exactly one "Dispositivo desconectado" alert on /alertas, resolved when the simulator returns. Then readings stored by deadband or a 10 s heartbeat, events for light, mode, configuration, connection and login changes, the live "Actividad reciente" timeline, out-of-range and sensor-stale alerts, acknowledge and status filter, dedupe and the watchdog/sync race test. A `source` column (board, sim, demo, app) is added in place with `upgrade_schema`, then DEC-10, the contract sentence and the `schema.sql` export (wave 1, no pause)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 03-02-PLAN.md — Parametrización. Tracer first: the /sensores editor next to live values, where a range edit drives the out-of-range alert and a rename reaches the simulator through the version bump. Then /ajustes (sync interval 500..60000 ms, offline timeout 5..600 s, at least two intervals) with a badge that follows the interval, and Spanish validation on every form (novalidate, Spanish handlers for validation and not-found errors, a sweep over every POST route) (wave 2, no pause)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 03-03-PLAN.md — History and reports. Tracer first: the demo-history seeder (source demo, labelled "simulado", replaces only its own rows) → /historial with filters and pagination. Then a Chart.js chart per sensor, the printable report (min/avg/max, light hours, alert counts, print CSS), and `tools/design_artifacts.py` generating the ER diagram, pin table, connection diagram and floor-plan sketch into `docs/diseno/` with the component list, flow and index. Ends with the one batched [HUMAN] check for all of Phase 3: alert lifecycle, validation error, screens, report saved as PDF (wave 3, one blocking human check)
 
 ### Phase 4: Maqueta Assembled and Defense Ready
 
