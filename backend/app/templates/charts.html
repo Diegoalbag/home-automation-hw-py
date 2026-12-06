@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Gráficas · Casa Domótica{% endblock %}
+{% block content %}
+<h1>Gráficas</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="get" action="/graficas" class="card history-filter" novalidate>
+  <div class="filter-grid">
+    <div>
+      <label for="desde">Desde</label>
+      <input id="desde" name="desde" type="date" value="{{ form.desde }}">
+    </div>
+    <div>
+      <label for="hasta">Hasta</label>
+      <input id="hasta" name="hasta" type="date" value="{{ form.hasta }}">
+    </div>
+  </div>
+  <button type="submit">Mostrar</button>
+</form>
+{% if cards %}
+<div class="chart-grid">
+  {% for c in cards %}
+  <section class="card chart-card" aria-label="Gráfica de {{ c.name }}">
+    <h2>{{ c.name }}{% if c.unit %} <small>({{ c.unit }})</small>{% endif %}{% if c.payload.sim %} <span class="tag-sim">incluye datos simulados</span>{% endif %}</h2>
+    {% if c.count %}
+    <div class="chart-box"><canvas id="chart-{{ c.id }}" role="img" aria-label="Valores de {{ c.name }} en el rango elegido"></canvas></div>
+    <p class="muted">{{ c.count }} muestras guardadas</p>
+    {% else %}
+    <p class="muted">Sin datos en este rango</p>
+    {% endif %}
+    <script type="application/json" class="series" id="series-{{ c.id }}">{{ c.payload|tojson }}</script>
+  </section>
+  {% endfor %}
+</div>
+<script src="/static/vendor/chart.umd.min.js" defer></script>
+<script src="/static/charts.js" defer></script>
+{% endif %}
+{% endblock %}

@@ -470,3 +470,57 @@ def history_page(
         "pager": pager,
     }
     return templates.TemplateResponse(request, "history.html", ctx, status_code=400 if error else 200)
+
+
+# ------------------------------------------------------------------ charts and report (RPT-02, RPT-03)
+
+def _day_text(iso_day):
+    year, month, day = iso_day.split("-")
+    return "%s/%s/%s" % (day, month, year)
+
+
+def _range_form(desde, hasta):
+    """The two date fields as the user typed them, and the Spanish error when they do not parse."""
+    try:
+        start, end, desde_text, hasta_text = history.parse_range(desde, hasta)
+    except ValueError as e:
+        return None, {"desde": desde, "hasta": hasta}, str(e)
+    return (start, end), {"desde": desde_text, "hasta": hasta_text}, None
+
+
+@router.get("/graficas", response_class=HTMLResponse)
+def charts_page(
+    request: Request, desde: str = "", hasta: str = "", user=Depends(require_user), session=Depends(get_db)
+):
+    span, form, error = _range_form(desde, hasta)
+    cards = []
+    if span is not None:
+        for s in session.scalars(select(Sensor).order_by(Sensor.id)):
+            data = history.series(session, s.id, *span)
+            payload = {
+                "id": s.id,
+                "name": s.name,
+                "unit": s.unit or "",
+                "driver": s.driver,
+                "points": data["points"],
+                "sim": data["sim"],
+            }
+            cards.append({"id": s.id, "name": s.name, "unit": s.unit, "count": data["count"], "payload": payload})
+    ctx = {"user": user, "form": form, "error": error, "cards": cards}
+    return templates.TemplateResponse(request, "charts.html", ctx, status_code=400 if error else 200)
+
+
+@router.get("/reporte", response_class=HTMLResponse)
+def report_page(
+    request: Request, desde: str = "", hasta: str = "", user=Depends(require_user), session=Depends(get_db)
+):
+    span, form, error = _range_form(desde, hasta)
+    rep = history.report(session, *span) if span is not None else None
+    ctx = {
+        "user": user,
+        "form": form,
+        "error": error,
+        "report": rep,
+        "range_text": None if span is None else "Del %s al %s" % (_day_text(form["desde"]), _day_text(form["hasta"])),
+    }
+    return templates.TemplateResponse(request, "report.html", ctx, status_code=400 if error else 200)

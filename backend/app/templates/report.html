@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Reporte · Casa Domótica{% endblock %}
+{% block content %}
+<h1>Reporte de la Casa Domótica</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="get" action="/reporte" class="card history-filter no-print" novalidate>
+  <div class="filter-grid">
+    <div>
+      <label for="desde">Desde</label>
+      <input id="desde" name="desde" type="date" value="{{ form.desde }}">
+    </div>
+    <div>
+      <label for="hasta">Hasta</label>
+      <input id="hasta" name="hasta" type="date" value="{{ form.hasta }}">
+    </div>
+  </div>
+  <button type="submit">Mostrar</button>
+</form>
+{% if report %}
+<p class="no-print"><button type="button" class="no-print" onclick="window.print()">Imprimir o guardar como PDF</button></p>
+<p>{{ range_text }}. Generado el {{ report.generated_text }} por {{ user.username }}.</p>
+{% if report.has_sim %}<p class="banner-sim" role="note"><strong>Incluye datos simulados (simulador o historial de demostración)</strong></p>{% endif %}
+
+<section class="card" aria-label="Sensores">
+  <h2>Sensores</h2>
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>Sensor</th><th>Unidad</th><th>Muestras</th><th>Mínimo</th><th>Promedio</th><th>Máximo</th><th>Simuladas</th></tr></thead>
+    <tbody>
+    {% for s in report.sensors %}
+      <tr><td>{{ s.name }}</td><td>{{ s.unit or "—" }}</td><td>{{ s.n }}</td><td>{{ s.min }}</td><td>{{ s.avg }}</td><td>{{ s.max }}</td><td>{{ s.sim_n }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="card" aria-label="Luces">
+  <h2>Luces</h2>
+  <table>
+    <thead><tr><th>Habitación</th><th>Tiempo encendida</th></tr></thead>
+    <tbody>
+    {% for r in report.rooms %}
+      <tr><td>{{ r.name }}</td><td>{{ r.text }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card" aria-label="Alertas">
+  <h2>Alertas</h2>
+  <table>
+    <thead><tr><th>Tipo</th><th>Abiertas</th><th>Reconocidas</th><th>Resueltas</th><th>Total</th></tr></thead>
+    <tbody>
+    {% for a in report.alerts %}
+      <tr><td>{{ a.text }}</td><td>{{ a.open }}</td><td>{{ a.acknowledged }}</td><td>{{ a.resolved }}</td><td>{{ a.total }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<p class="muted">Notas: el promedio es de las muestras guardadas, no está ponderado por tiempo. El tiempo de luz encendida sale de los cambios de luz informados, con los minutos truncados. Las horas son las del horario local del portátil.</p>
+{% endif %}
+{% endblock %}

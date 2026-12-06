@@ -79,6 +79,12 @@ td.value { font-size: 1.5rem; font-weight: 700; }
 .table-scroll { overflow-x: auto; }
 .history td, .history th { white-space: nowrap; }
 .muted { color: var(--muted); }
+
+/* Charts: a fixed-height box per chart (Chart.js needs one), one column on the phone, two on the projector. */
+.chart-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+.chart-card h2 { margin-bottom: 0.5rem; }
+.chart-box { position: relative; height: 15rem; }
+.banner-sim { border: 2px solid var(--muted); border-radius: 6px; padding: 0.5rem 0.75rem; }
 .pager { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 
 /* Sensor editor: the live value sits next to the form on the projector, above it on the phone. */
@@ -102,6 +108,7 @@ td.value { font-size: 1.5rem; font-weight: 700; }
   .dashboard { display: grid; grid-template-columns: 17rem 1fr; gap: 1.5rem; align-items: start; }
   .light-state { font-size: 3.2rem; }
   .sensor-card { display: grid; grid-template-columns: 15rem 1fr; gap: 1.5rem; align-items: start; }
+  .chart-grid { grid-template-columns: 1fr 1fr; }
   .sensor-now .value { font-size: 3.2rem; }
   td.value { font-size: 2rem; }
   .badge { font-size: 1.15rem; }
@@ -120,4 +127,15 @@ td.value { font-size: 1.5rem; font-weight: 700; }
   td.value { font-size: 1.4rem; }
   input, select { max-width: 100%; }
   html, body { overflow-x: hidden; }
+}
+
+/* Printing the report (Guardar como PDF): only the report itself, black on white. */
+@media print {
+  .nav, form, .no-print { display: none !important; }
+  body { background: #fff; color: #000; }
+  main { padding: 0; }
+  .card { border: 0; padding: 0; margin-bottom: 0.75rem; }
+  table { font-size: 11pt; }
+  tr, th, td { break-inside: avoid; }
+  a { color: #000; text-decoration: none; }
 }
