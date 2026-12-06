@@ -118,7 +118,7 @@ Plans:
   4. The user can browse reading and event history filtered by room, sensor and date, with pagination. Each sensor has a chart over time. A printable summary report (min/avg/max per sensor, hours each light was on, alert counts) saves as a PDF with the browser's "Guardar como PDF". Seeded demo history fills the charts and is labelled "simulado".
   5. The design artifacts exist in `docs/`: OpenSCAD renders of the maqueta design, the component list, the connection diagram with a pin table generated from `pins.py`, screenshots of the main screens, an ER diagram generated from the models, and the system flow diagram.
 
-**Plans**: 3 plans
+**Plans**: 1/3 plans executed
 **Evidence captured**: alert lifecycle screenshots, an exported report PDF, chart and history screenshots, a validation-error screenshot, the generated diagrams, and test-table rows for data registration, database connection, reports and alerts.
 **Needs the sensor list for**: realistic valid min/max values and units, and the final pin table and component list. If the list is still missing, the diagrams are regenerated in Phase 4.
 **UI hint**: yes
@@ -127,7 +127,7 @@ Plans:
 
 **Wave 1**
 
-- [ ] 03-01-PLAN.md — Storage and alerts. Tracer first: simulator silence → watchdog in the server → exactly one "Dispositivo desconectado" alert on /alertas, resolved when the simulator returns. Then readings stored by deadband or a 10 s heartbeat, events for light, mode, configuration, connection and login changes, the live "Actividad reciente" timeline, out-of-range and sensor-stale alerts, acknowledge and status filter, dedupe and the watchdog/sync race test. A `source` column (board, sim, demo, app) is added in place with `upgrade_schema`, then DEC-10, the contract sentence and the `schema.sql` export (wave 1, no pause)
+- [x] 03-01-PLAN.md — Storage and alerts. Tracer first: simulator silence → watchdog in the server → exactly one "Dispositivo desconectado" alert on /alertas, resolved when the simulator returns. Then readings stored by deadband or a 10 s heartbeat, events for light, mode, configuration, connection and login changes, the live "Actividad reciente" timeline, out-of-range and sensor-stale alerts, acknowledge and status filter, dedupe and the watchdog/sync race test. A `source` column (board, sim, demo, app) is added in place with `upgrade_schema`, then DEC-10, the contract sentence and the `schema.sql` export (wave 1, no pause)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -187,5 +187,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4. The Phase 1 print runs in 
 |-------|----------------|--------|-----------|
 | 1. Print Started and Hotspot Proven | 4/6 | In Progress|  |
 | 2. Core Loop: The App Controls the House | 1/3 | In Progress|  |
-| 3. Alerts, History and Reports | 0/3 | Not started | - |
+| 3. Alerts, History and Reports | 1/3 | In Progress|  |
 | 4. Maqueta Assembled and Defense Ready | 0/3 | Not started | - |
