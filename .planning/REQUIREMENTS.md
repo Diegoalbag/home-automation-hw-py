@@ -19,8 +19,8 @@ Requirements for the graded delivery. Each maps to roadmap phases.
 - [ ] **CTRL-01**: User can switch each room between Auto and Manual mode
 - [ ] **CTRL-02**: In Manual mode, user can turn a room's light on/off from the app and the maqueta LED follows within ~2 s
 - [ ] **CTRL-03**: User can edit a room's Auto rule (sensor, comparison, threshold, hysteresis) and the ESP32 applies the new rule
-- [ ] **CTRL-04**: User can configure each sensor (name, room, unit, enabled, valid min/max), seeing its live value beside the inputs
-- [ ] **CTRL-05**: User can edit global parameters (sync interval, device-offline timeout)
+- [x] **CTRL-04**: User can configure each sensor (name, room, unit, enabled, valid min/max), seeing its live value beside the inputs
+- [x] **CTRL-05**: User can edit global parameters (sync interval, device-offline timeout)
 
 ### Device: ESP32 firmware (DEV)
 
@@ -78,7 +78,7 @@ Requirements for the graded delivery. Each maps to roadmap phases.
 
 - [ ] **QUAL-01**: The app works with no internet connection: every CSS, JS and font asset is served locally
 - [ ] **QUAL-02**: The UI is in Spanish and readable on a projector (1280×720) and a phone
-- [ ] **QUAL-03**: Forms validate input and show clear Spanish error messages
+- [x] **QUAL-03**: Forms validate input and show clear Spanish error messages
 
 ## v2 Requirements
 
@@ -125,8 +125,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CTRL-01 | Phase 2 | Pending |
 | CTRL-02 | Phase 2 | Pending |
 | CTRL-03 | Phase 2 | Pending |
-| CTRL-04 | Phase 3 | Pending |
-| CTRL-05 | Phase 3 | Pending |
+| CTRL-04 | Phase 3 | Complete |
+| CTRL-05 | Phase 3 | Complete |
 | DEV-01 | Phase 1 | Pending |
 | DEV-02 | Phase 2 | Pending |
 | DEV-03 | Phase 2 | Pending |
@@ -160,7 +160,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DOC-06 | Phase 4 | Pending |
 | QUAL-01 | Phase 2 | Pending |
 | QUAL-02 | Phase 2 | Pending |
-| QUAL-03 | Phase 3 | Pending |
+| QUAL-03 | Phase 3 | Complete |
 
 **Coverage:**
 
