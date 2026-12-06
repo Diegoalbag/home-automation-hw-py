@@ -411,8 +411,9 @@ def test_the_offline_timeout_must_be_at_least_two_sync_intervals(logged_client, 
     r = _settings(logged_client, "5000", "9")
     assert r.status_code == 400 and _error(r) == DOUBLE_MSG
     assert _stored(db_session) == {"sync_ms": 5000, "offline_timeout_s": 10}
-    r = _settings(logged_client, "60000", "600")
+    r = _settings(logged_client, "60000", "119")
     assert r.status_code == 400 and _error(r) == DOUBLE_MSG
+    assert _settings(logged_client, "60000", "120").status_code == 303
 
 
 @pytest.mark.parametrize("bad", ["", "  ", "1000.5", "1e3", "-1", "+5", "1,5", "\uff11\uff10\uff10\uff10", "abc", "99999999999999999999" * 300])

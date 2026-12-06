@@ -72,13 +72,14 @@ def sha256(path):
 
 
 def rendered_pages(client):
-    """login and register anonymously, then the dashboard, the alert list and the sensor editor after registering."""
+    """login and register anonymously, then the dashboard, the alert list, the sensor editor and the settings after registering."""
     pages = {"/login": client.get("/login").text, "/register": client.get("/register").text}
     r = client.post("/register", data={"username": "ana", "password": "contraseña-larga", "password2": "contraseña-larga"})
     assert r.status_code == 303
     pages["/"] = client.get("/").text
     pages["/alertas"] = client.get("/alertas").text
     pages["/sensores"] = client.get("/sensores").text
+    pages["/ajustes"] = client.get("/ajustes").text
     return pages
 
 

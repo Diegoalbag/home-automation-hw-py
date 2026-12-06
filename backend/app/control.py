@@ -18,8 +18,16 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from . import alerts, records
 from .models import Device, Room, Rule, Sensor, Setting
 
-# The badge turns "sin señal" when the last device report is at least this old (seconds).
+# The badge turns "sin señal" when the last device report is at least this old (seconds), or two
+# sync intervals when the interval is longer than 2.5 s so a slow interval does not flash it.
 BADGE_OFFLINE_S = 5.0
+
+# Global parameters: the firmware clamps sync_ms to the same range (contract section 8).
+SYNC_MS_MIN = 500
+SYNC_MS_MAX = 60000
+OFFLINE_S_MIN = 5
+OFFLINE_S_MAX = 600
+SYNC_MS_DEFAULT = 1000
 
 
 # The comparisons a rule may use (same five as the engine and the rules table).
@@ -410,6 +418,78 @@ def update_sensor(session, sensor_id, name, room_id, unit, enabled, valid_min, v
     return True, version
 
 
+def get_settings(session):
+    """The two editable global parameters; a missing offline_timeout_s row reads as the default."""
+    try:
+        sync_ms = int(records.get_setting(session, "sync_ms"))
+    except (TypeError, ValueError):
+        sync_ms = SYNC_MS_DEFAULT
+    return {"sync_ms": sync_ms, "offline_timeout_s": alerts.offline_timeout_s(session)}
+
+
+_WHOLE_RE = re.compile(r"[0-9]+")
+
+
+def _whole_number(text, message, low, high, range_message):
+    """Only ASCII digits (no sign, decimal point, exponent or non-ASCII digit), within [low, high]."""
+    text = (text or "").strip()
+    if _WHOLE_RE.fullmatch(text) is None:
+        raise ValueError(message)
+    value = int(text) if len(text) <= 9 else high + 1  # a long digit string is simply too big
+    if not low <= value <= high:
+        raise ValueError(range_message)
+    return value
+
+
+def update_settings(session, sync_ms, offline_timeout_s, user_id=None):
+    """Edit the sync interval (device document) and the offline timeout (server side only).
+
+    Both arrive as form text. Checks run in this order: sync_ms (whole number, range),
+    offline_timeout_s (whole number, range), then offline x 1000 >= 2 x sync_ms. Returns
+    (changed, version): version is the new config version when sync_ms changed, else None."""
+    try:
+        session.execute(
+            select(Setting).where(Setting.key.in_(("sync_ms", "offline_timeout_s"))).with_for_update()
+        ).all()
+        new_sync = _whole_number(
+            sync_ms,
+            "El intervalo de sincronización debe ser un número entero de milisegundos",
+            SYNC_MS_MIN,
+            SYNC_MS_MAX,
+            "El intervalo de sincronización debe estar entre %d y %d ms" % (SYNC_MS_MIN, SYNC_MS_MAX),
+        )
+        new_offline = _whole_number(
+            offline_timeout_s,
+            "El tiempo de desconexión debe ser un número entero de segundos",
+            OFFLINE_S_MIN,
+            OFFLINE_S_MAX,
+            "El tiempo de desconexión debe estar entre %d y %d s" % (OFFLINE_S_MIN, OFFLINE_S_MAX),
+        )
+        if new_offline * 1000 < 2 * new_sync:
+            raise ValueError("El tiempo de desconexión debe ser al menos el doble del intervalo de sincronización")
+        current = get_settings(session)
+        changed = [
+            key
+            for key, value in (("sync_ms", new_sync), ("offline_timeout_s", new_offline))
+            if current[key] != value
+        ]
+        if not changed:
+            session.rollback()
+            return False, None
+        for key in changed:
+            stmt = pg_insert(Setting).values(key=key, value=str(new_sync if key == "sync_ms" else new_offline))
+            session.execute(stmt.on_conflict_do_update(index_elements=[Setting.key], set_={"value": stmt.excluded.value}))
+        records.add_event(
+            session, "config", user_id=user_id, payload={"what": "settings", "keys": changed}, source="app"
+        )
+        version = bump_config_version(session) if "sync_ms" in changed else None
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    return True, version
+
+
 def _age_s(now, then):
     if then is None:
         return None
@@ -421,10 +501,11 @@ def snapshot(session, now=None):
     now = now or datetime.now(timezone.utc)
     device = session.scalar(select(Device).order_by(Device.id).limit(1))
     source = session.scalar(select(Setting.value).where(Setting.key == "device_source"))
+    threshold_s = max(BADGE_OFFLINE_S, 2 * get_settings(session)["sync_ms"] / 1000)
     online = (
         device is not None
         and device.last_seen_at is not None
-        and (now - device.last_seen_at).total_seconds() < BADGE_OFFLINE_S
+        and (now - device.last_seen_at).total_seconds() < threshold_s
     )
     dev = {
         "name": device.name if device else None,

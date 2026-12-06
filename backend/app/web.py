@@ -365,3 +365,45 @@ def sensor_save(
         }
         return _sensor_page(request, session, user, errors={sensor_id: str(e)}, typed=typed, status=400)
     return RedirectResponse("/sensores?ok=%d" % sensor_id, status_code=303)
+
+
+# ------------------------------------------------------------------ global parameters (CTRL-05)
+
+def _settings_page(request, user, session, ok=None, error=None, typed=None, status=200):
+    current = control.get_settings(session)
+    values = {"sync_ms": str(current["sync_ms"]), "offline_timeout_s": str(current["offline_timeout_s"])}
+    values.update(typed or {})
+    ctx = {
+        "user": user,
+        "values": values,
+        "ok": ok,
+        "error": error,
+        "limits": {
+            "sync_min": control.SYNC_MS_MIN,
+            "sync_max": control.SYNC_MS_MAX,
+            "off_min": control.OFFLINE_S_MIN,
+            "off_max": control.OFFLINE_S_MAX,
+        },
+    }
+    return templates.TemplateResponse(request, "settings.html", ctx, status_code=status)
+
+
+@router.get("/ajustes", response_class=HTMLResponse)
+def settings_page(request: Request, ok: str = "", user=Depends(require_user), session=Depends(get_db)):
+    return _settings_page(request, user, session, ok=ok == "1")
+
+
+@router.post("/ajustes")
+def settings_save(
+    request: Request,
+    sync_ms: str = Form(""),
+    offline_timeout_s: str = Form(""),
+    user=Depends(require_user),
+    session=Depends(get_db),
+):
+    try:
+        control.update_settings(session, sync_ms, offline_timeout_s, user_id=user.id)
+    except ValueError as e:
+        typed = {"sync_ms": sync_ms, "offline_timeout_s": offline_timeout_s}
+        return _settings_page(request, user, session, error=str(e), typed=typed, status=400)
+    return RedirectResponse("/ajustes?ok=1", status_code=303)

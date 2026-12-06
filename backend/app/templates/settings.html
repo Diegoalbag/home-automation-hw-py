@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Ajustes · Casa Domótica{% endblock %}
+{% block content %}
+<h1>Ajustes</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if ok %}<p class="saved" role="status">Ajustes guardados</p>{% endif %}
+<form method="post" action="/ajustes" class="card settings-form" novalidate>
+  <label for="sync_ms">Intervalo de sincronización (ms)</label>
+  <input id="sync_ms" name="sync_ms" type="text" inputmode="numeric" value="{{ values.sync_ms }}" aria-describedby="sync_ms-help">
+  <small id="sync_ms-help">Cada cuánto la placa habla con el servidor: de {{ limits.sync_min }} a {{ limits.sync_max }} milisegundos, número entero.</small>
+  <label for="offline_timeout_s">Tiempo para considerar desconectado el dispositivo (s)</label>
+  <input id="offline_timeout_s" name="offline_timeout_s" type="text" inputmode="numeric" value="{{ values.offline_timeout_s }}" aria-describedby="offline_timeout_s-help">
+  <small id="offline_timeout_s-help">Segundos sin señal antes de la alerta de desconexión: de {{ limits.off_min }} a {{ limits.off_max }}, número entero, y al menos el doble del intervalo de sincronización.</small>
+  <button type="submit">Guardar</button>
+</form>
+{% endblock %}
