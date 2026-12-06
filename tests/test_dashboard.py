@@ -268,6 +268,13 @@ def test_dashboard_page_has_the_live_hooks(logged_client):
     assert "Sin datos del dispositivo" in page
 
 
+def test_dashboard_has_the_activity_card_refreshed_every_three_seconds(logged_client):
+    page = logged_client.get("/").text
+    assert "Actividad reciente" in page
+    assert 'hx-get="/api/actividad"' in page and 'hx-trigger="every 3s"' in page
+    assert 'id="timeline"' in page and "demo inició sesión" in page  # rendered on first load
+
+
 def test_api_state_includes_the_spanish_texts(logged_client):
     data = logged_client.get("/api/state").json()
     assert data["device"]["badge_text"] == "sin señal"
@@ -277,7 +284,7 @@ def test_api_state_includes_the_spanish_texts(logged_client):
 # ------------------------------------------------------------------ AUTH-04 over the final route set
 
 # GET routes that only read; every other swept route must be POST.
-READ_ROUTES = {"/", "/api/state", "/api/stream", "/alertas"}
+READ_ROUTES = {"/", "/api/state", "/api/stream", "/alertas", "/api/actividad"}
 
 
 def _swept_routes():

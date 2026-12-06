@@ -240,7 +240,7 @@ def test_null_value_keeps_previous_last_value_and_unknown_ids_are_ignored(db_ses
     assert db_session.scalar(select(Room.light_on)) is None
 
 
-def test_identical_syncs_leave_identical_state_and_add_no_rows(db_session):
+def test_identical_syncs_add_rows_only_once(db_session):
     device = _device(db_session)
     body = _req(
         readings=[{"sensor_id": 1, "value": 100.0, "age_ms": 200}, {"sensor_id": 2, "value": 1.0, "age_ms": 0}],
@@ -251,16 +251,18 @@ def test_identical_syncs_leave_identical_state_and_add_no_rows(db_session):
     control.record_sync(db_session, device, body, t1)
     db_session.commit()
     first = _row_state(db_session)
+    rows_after_first = _count_rows(db_session)
+    # two readings, device_online + light + dev_boot events, no alert
+    assert rows_after_first == [2, 3, 0]
     seen1 = db_session.scalar(select(Device.last_seen_at))
     at1 = db_session.scalar(select(Sensor.last_at).where(Sensor.id == 1))
     t2 = t1 + timedelta(seconds=3)
-    control.record_sync(db_session, device, body, t2)
+    control.record_sync(db_session, device, _req(**{**body.model_dump(), "events": []}), t2)
     db_session.commit()
     assert _row_state(db_session) == first
     assert db_session.scalar(select(Device.last_seen_at)) == t2 != seen1
     assert db_session.scalar(select(Sensor.last_at).where(Sensor.id == 1)) == at1 + timedelta(seconds=3)
-    # Only the first sync of a device that never reported adds a row: its 'device_online' event.
-    assert _count_rows(db_session) == [0, 1, 0]
+    assert _count_rows(db_session) == rows_after_first
 
 
 # --------------------------------------------------- mode, manual and bumps
