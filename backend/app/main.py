@@ -11,15 +11,19 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import alerts, control, models
-from .auth import LoginRequired
+from .auth import LoginRequired, templates
 from .auth import router as auth_router
 from .db import make_engine, make_sessionmaker
+from .models import User
 from .web import router as web_router
 
 # Secrets live in the git-ignored env file at the repo root; values already in
@@ -93,6 +97,39 @@ async def _login_required(request: Request, exc: LoginRequired):
     if request.url.path.startswith("/api/"):
         return JSONResponse({"detail": "no autenticado"}, status_code=401)
     return RedirectResponse("/login", status_code=303)
+
+
+MSG_INVALID = "Datos no válidos: revisa el formulario e inténtalo de nuevo."
+MSG_NOT_FOUND = "Página no encontrada"
+MSG_METHOD = "Esa acción no está disponible en esta página"
+
+
+def _error_page(request, message, status):
+    """The Spanish error page. It shows only fixed text, never what the request carried."""
+    user = None
+    user_id = request.session.get("user_id") if "session" in request.scope else None
+    if user_id is not None:
+        with request.app.state.sessions() as session:
+            user = session.get(User, user_id)
+    return templates.TemplateResponse(request, "error.html", {"user": user, "message": message}, status_code=status)
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error(request: Request, exc: RequestValidationError):
+    path = request.url.path
+    if path == "/api/device/sync":  # the device contract keeps FastAPI's own 422 JSON
+        return await request_validation_exception_handler(request, exc)
+    if path.startswith("/api/"):
+        return JSONResponse({"detail": "datos no válidos"}, status_code=400)
+    return await asyncio.to_thread(_error_page, request, MSG_INVALID, 400)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _http_error(request: Request, exc: StarletteHTTPException):
+    if request.url.path.startswith("/api/") or exc.status_code not in (404, 405):
+        return await http_exception_handler(request, exc)
+    message = MSG_NOT_FOUND if exc.status_code == 404 else MSG_METHOD
+    return await asyncio.to_thread(_error_page, request, message, exc.status_code)
 
 
 class Reading(BaseModel):

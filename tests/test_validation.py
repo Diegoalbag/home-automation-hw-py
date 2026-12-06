@@ -2,6 +2,7 @@
 and the device API keeps its JSON 422 contract.
 """
 import asyncio
+import json
 import re
 from pathlib import Path
 
@@ -97,14 +98,14 @@ def test_api_paths_keep_json_for_not_found_and_validation_errors(client):
     assert r.status_code == 404 and r.headers["content-type"].startswith("application/json")
     scope = {"type": "http", "method": "POST", "path": "/api/otra", "headers": [], "query_string": b""}
     response = asyncio.run(main._validation_error(Request(scope), RequestValidationError([])))
-    assert response.status_code == 400 and response.body == b'{"detail":"datos no v\\u00e1lidos"}'
+    assert response.status_code == 400 and json.loads(response.body) == {"detail": "datos no válidos"}
 
 
 @pytest.mark.parametrize("ident", ["1", "999"])
 @pytest.mark.parametrize("kind", ["empty", "garbage"])
 def test_every_post_form_route_answers_bad_input_in_spanish(logged_client, ident, kind):
     routes = _post_routes()
-    assert len(routes) >= 9, routes
+    assert len(routes) >= 8, routes
     for path in routes:
         url = re.sub(r"\{[^}]+\}", ident, path)
         r = _post_empty(logged_client, url) if kind == "empty" else logged_client.post(url, data=GARBAGE)

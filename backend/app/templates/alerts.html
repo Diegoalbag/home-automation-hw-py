@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Alertas</h1>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-<form method="get" action="/alertas" class="alert-filter">
+<form method="get" action="/alertas" class="alert-filter" novalidate>
   <label for="estado">Estado</label>
   <select id="estado" name="estado">
     {% for value, label in options %}<option value="{{ value }}"{% if value == estado %} selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -26,7 +26,7 @@
           {% if a.status == "acknowledged" and a.acknowledged_text %}<br><small>Reconocida a las {{ a.acknowledged_text }}</small>{% endif %}
           {% if a.status == "resolved" and a.resolved_text %}<br><small>Resuelta a las {{ a.resolved_text }}</small>{% endif %}
           {% if a.status == "open" %}
-          <form method="post" action="/alertas/{{ a.id }}/reconocer" class="ack-form">
+          <form method="post" action="/alertas/{{ a.id }}/reconocer" class="ack-form" novalidate>
             <input type="hidden" name="estado" value="{{ estado }}">
             <button type="submit">Reconocer</button>
           </form>

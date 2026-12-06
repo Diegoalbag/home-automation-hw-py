@@ -18,7 +18,7 @@
       <a href="/sensores">Sensores</a>
       <a href="/ajustes">Ajustes</a>
     </nav>
-    <form method="post" action="/logout" class="nav-user">
+    <form method="post" action="/logout" class="nav-user" novalidate>
       <span>Hola, {{ user.username }}</span>
       <button type="submit" class="secondary">Cerrar sesión</button>
     </form>

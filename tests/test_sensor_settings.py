@@ -436,7 +436,7 @@ def test_empty_fields_get_the_whole_number_messages(logged_client, db_session):
     assert _error(_settings(logged_client, offline="")) == OFFLINE_INT_MSG
 
 
-def test_the_first_failing_check_wins_in_the_fixed_order(logged_client, db_session):
+def test_settings_first_failing_check_wins_in_the_fixed_order(logged_client, db_session):
     assert _error(_settings(logged_client, "x", "y")) == SYNC_INT_MSG
     assert _error(_settings(logged_client, "499", "y")) == SYNC_RANGE_MSG
     assert _error(_settings(logged_client, "1000", "y")) == OFFLINE_INT_MSG

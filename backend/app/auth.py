@@ -31,6 +31,7 @@ MSG_PASSWORD = "La contraseña debe tener al menos 8 caracteres"
 MSG_MISMATCH = "Las contraseñas no coinciden"
 MSG_EXISTS = "Ese nombre de usuario ya existe"
 MSG_LOGIN = "Usuario o contraseña incorrectos"
+MSG_EMPTY = "Escribe el usuario y la contraseña"
 
 
 class UserExists(Exception):
@@ -113,7 +114,9 @@ def login_page(request: Request):
 
 
 @router.post("/login")
-def login(request: Request, username: str = Form(...), password: str = Form(...), session=Depends(get_db)):
+def login(request: Request, username: str = Form(""), password: str = Form(""), session=Depends(get_db)):
+    if not username.strip() or not password:
+        return _form(request, "login.html", MSG_EMPTY, username, 400)
     user = session.scalar(select(User).where(User.username == username))
     ok = verify_password(password, user.password_hash if user else _DUMMY_HASH)
     if user is None or not ok:
@@ -131,9 +134,9 @@ def register_page(request: Request):
 @router.post("/register")
 def register(
     request: Request,
-    username: str = Form(...),
-    password: str = Form(...),
-    password2: str = Form(...),
+    username: str = Form(""),
+    password: str = Form(""),
+    password2: str = Form(""),
     session=Depends(get_db),
 ):
     try:

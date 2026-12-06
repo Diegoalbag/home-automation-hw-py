@@ -21,13 +21,13 @@
     </tbody>
   </table>
   <form method="post" action="/rooms/{{ room.id }}/mode" class="controls"
-        hx-post="/rooms/{{ room.id }}/mode" hx-target="#room-{{ room.id }}" hx-swap="outerHTML">
+        hx-post="/rooms/{{ room.id }}/mode" hx-target="#room-{{ room.id }}" hx-swap="outerHTML" novalidate>
     <button type="submit" name="mode" value="auto" aria-pressed="{{ 'true' if room.mode == 'auto' else 'false' }}">Auto</button>
     <button type="submit" name="mode" value="manual" aria-pressed="{{ 'true' if room.mode == 'manual' else 'false' }}">Manual</button>
   </form>
   {% if room.mode == "manual" %}
   <form method="post" action="/rooms/{{ room.id }}/manual" class="controls"
-        hx-post="/rooms/{{ room.id }}/manual" hx-target="#room-{{ room.id }}" hx-swap="outerHTML">
+        hx-post="/rooms/{{ room.id }}/manual" hx-target="#room-{{ room.id }}" hx-swap="outerHTML" novalidate>
     <button type="submit" name="on" value="1" aria-pressed="{{ 'true' if room.manual_on else 'false' }}">Encender</button>
     <button type="submit" name="on" value="0" aria-pressed="{{ 'false' if room.manual_on else 'true' }}">Apagar</button>
   </form>
@@ -36,7 +36,7 @@
     <summary>Editar regla automática</summary>
     {% for rule in room.rules %}
     <form method="post" action="/rooms/{{ room.id }}/rules/{{ rule.id }}" class="rule-form"
-          hx-post="/rooms/{{ room.id }}/rules/{{ rule.id }}" hx-target="#room-{{ room.id }}" hx-swap="outerHTML">
+          hx-post="/rooms/{{ room.id }}/rules/{{ rule.id }}" hx-target="#room-{{ room.id }}" hx-swap="outerHTML" novalidate>
       <p class="rule-role">{{ "Requiere" if rule.role == "require" else "Dispara" }}</p>
       <label for="rule-{{ rule.id }}-sensor">Sensor</label>
       <select id="rule-{{ rule.id }}-sensor" name="sensor_id">
