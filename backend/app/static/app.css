@@ -69,8 +69,17 @@ td.value { font-size: 1.5rem; font-weight: 700; }
 .alert-status[data-status="resolved"]::before { content: "✓✓ "; }
 .ack-form { margin: 0.4rem 0 0; }
 .ack-form button { margin: 0; width: auto; }
-.tag-sim { color: var(--muted); font-style: italic; }
+.tag-sim { color: var(--muted); font-style: italic; border: 1px solid var(--muted); border-radius: 4px; padding: 0 0.35rem; font-size: 0.85em; white-space: nowrap; }
 .pager a { margin-right: 1rem; }
+
+/* History: filters in a wrapping row; a wide table scrolls inside its card instead of the page. */
+.filter-grid { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: flex-end; margin-bottom: 0.5rem; }
+.filter-grid > div { flex: 1 1 11rem; }
+.filter-grid select, .filter-grid input { margin-bottom: 0; }
+.table-scroll { overflow-x: auto; }
+.history td, .history th { white-space: nowrap; }
+.muted { color: var(--muted); }
+.pager { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 
 /* Sensor editor: the live value sits next to the form on the projector, above it on the phone. */
 .sensor-card { display: block; }

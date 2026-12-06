@@ -80,6 +80,7 @@ def rendered_pages(client):
     pages["/alertas"] = client.get("/alertas").text
     pages["/sensores"] = client.get("/sensores").text
     pages["/ajustes"] = client.get("/ajustes").text
+    pages["/historial"] = client.get("/historial").text
     return pages
 
 

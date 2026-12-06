@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Historial · Casa Domótica{% endblock %}
+{% block content %}
+<h1>Historial</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="get" action="/historial" class="card history-filter" novalidate>
+  <div class="filter-grid">
+    <div>
+      <label for="tipo">Tipo</label>
+      <select id="tipo" name="tipo">
+        <option value="lecturas"{% if form.tipo == "lecturas" %} selected{% endif %}>Lecturas</option>
+        <option value="eventos"{% if form.tipo == "eventos" %} selected{% endif %}>Eventos</option>
+      </select>
+    </div>
+    <div>
+      <label for="habitacion">Habitación</label>
+      <select id="habitacion" name="habitacion">
+        <option value="">Todas</option>
+        {% for r in rooms %}<option value="{{ r.id }}"{% if form.habitacion == r.id|string %} selected{% endif %}>{{ r.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="sensor">Sensor</label>
+      <select id="sensor" name="sensor">
+        <option value="">Todos</option>
+        {% for s in sensors %}<option value="{{ s.id }}"{% if form.sensor == s.id|string %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="desde">Desde</label>
+      <input id="desde" name="desde" type="date" value="{{ form.desde }}">
+    </div>
+    <div>
+      <label for="hasta">Hasta</label>
+      <input id="hasta" name="hasta" type="date" value="{{ form.hasta }}">
+    </div>
+  </div>
+  <button type="submit">Filtrar</button>
+</form>
+{% if result %}
+<section class="card" aria-label="Resultados del historial">
+  {% if result.rows %}
+  <p class="muted">{{ result.total }} {% if form.tipo == "lecturas" %}lecturas{% else %}eventos{% endif %} en el rango, las más recientes primero.</p>
+  <div class="table-scroll">
+  {% if form.tipo == "lecturas" %}
+  <table class="history">
+    <thead><tr><th>Fecha y hora</th><th>Sensor</th><th>Habitación</th><th>Valor</th><th>Origen</th></tr></thead>
+    <tbody>
+    {% for r in result.rows %}
+      <tr>
+        <td><time>{{ r.time_text }}</time></td>
+        <td>{{ r.sensor }}</td>
+        <td>{{ r.room }}</td>
+        <td>{{ r.value_text }}</td>
+        <td>{{ r.source_text }}{% if r.sim %} <span class="tag-sim">simulado</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <table class="history">
+    <thead><tr><th>Fecha y hora</th><th>Evento</th><th>Origen</th></tr></thead>
+    <tbody>
+    {% for r in result.rows %}
+      <tr>
+        <td><time>{{ r.time_text }}</time></td>
+        <td>{{ r.text }}</td>
+        <td>{{ r.source_text }}{% if r.sim %} <span class="tag-sim">simulado</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  </div>
+  {% elif form.tipo == "lecturas" %}
+  <p>No hay lecturas para estos filtros</p>
+  {% else %}
+  <p>No hay eventos para estos filtros</p>
+  {% endif %}
+  <nav class="pager" aria-label="Páginas">
+    {% if pager.prev %}<a href="{{ pager.prev }}">Anterior</a>{% endif %}
+    <span>Página {{ result.page }} de {{ result.pages }}</span>
+    {% if pager.next %}<a href="{{ pager.next }}">Siguiente</a>{% endif %}
+  </nav>
+</section>
+{% endif %}
+{% endblock %}

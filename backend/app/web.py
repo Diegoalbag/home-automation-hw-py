@@ -3,16 +3,16 @@ import asyncio
 import json
 import logging
 from datetime import datetime, timezone
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sse_starlette.sse import EventSourceResponse
 from sqlalchemy import select
 
-from . import alerts, control, records
+from . import alerts, control, history, records
 from .auth import LoginRequired, get_db, require_user, templates
-from .models import Sensor, User
+from .models import Room, Sensor, User
 from .reasons import OP_TEXT, fmt_num, reason_text
 
 log = logging.getLogger("uvicorn.error")
@@ -407,3 +407,66 @@ def settings_save(
         typed = {"sync_ms": sync_ms, "offline_timeout_s": offline_timeout_s}
         return _settings_page(request, user, session, error=str(e), typed=typed, status=400)
     return RedirectResponse("/ajustes?ok=1", status_code=303)
+
+
+# ------------------------------------------------------------------ history (RPT-01)
+
+HISTORY_KINDS = ("lecturas", "eventos")
+MSG_KIND = "Tipo no válido"
+
+
+def _filter_options(session):
+    rooms = [{"id": r.id, "name": r.name} for r in session.scalars(select(Room).order_by(Room.id))]
+    sensors = [{"id": s.id, "name": s.name} for s in session.scalars(select(Sensor).order_by(Sensor.id))]
+    return rooms, sensors
+
+
+@router.get("/historial", response_class=HTMLResponse)
+def history_page(
+    request: Request,
+    tipo: str = "lecturas",
+    habitacion: str = "",
+    sensor: str = "",
+    desde: str = "",
+    hasta: str = "",
+    pagina: str = "1",
+    user=Depends(require_user),
+    session=Depends(get_db),
+):
+    rooms, sensors = _filter_options(session)
+    form = {"tipo": tipo, "habitacion": habitacion, "sensor": sensor, "desde": desde, "hasta": hasta}
+    result, error, pager = None, None, {}
+    try:
+        if tipo not in HISTORY_KINDS:
+            raise ValueError(MSG_KIND)
+        start, end, desde_text, hasta_text = history.parse_range(desde, hasta)
+        room_id = history.parse_id(habitacion, history.MSG_ROOM)
+        sensor_id = history.parse_id(sensor, history.MSG_SENSOR)
+        page = history.parse_page(pagina)
+        fetch = history.readings_page if tipo == "lecturas" else history.events_page
+        result = fetch(session, start, end, room_id=room_id, sensor_id=sensor_id, page=page)
+        form = {
+            "tipo": tipo,
+            "habitacion": "" if room_id is None else str(room_id),
+            "sensor": "" if sensor_id is None else str(sensor_id),
+            "desde": desde_text,
+            "hasta": hasta_text,
+        }
+        pager = {
+            "prev": "/historial?" + urlencode({**form, "pagina": result["page"] - 1}) if result["page"] > 1 else None,
+            "next": "/historial?" + urlencode({**form, "pagina": result["page"] + 1})
+            if result["page"] < result["pages"]
+            else None,
+        }
+    except ValueError as e:
+        error = str(e)
+    ctx = {
+        "user": user,
+        "form": form,
+        "rooms": rooms,
+        "sensors": sensors,
+        "result": result,
+        "error": error,
+        "pager": pager,
+    }
+    return templates.TemplateResponse(request, "history.html", ctx, status_code=400 if error else 200)
