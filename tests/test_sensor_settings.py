@@ -347,6 +347,159 @@ def test_the_page_has_a_live_value_cell_per_sensor(logged_client):
     assert "/static/dashboard.js" in page and "Sensores" in page
 
 
+# ------------------------------------------------------------------ global parameters (CTRL-05)
+
+SYNC_RANGE_MSG = "El intervalo de sincronización debe estar entre 500 y 60000 ms"
+OFFLINE_RANGE_MSG = "El tiempo de desconexión debe estar entre 5 y 600 s"
+SYNC_INT_MSG = "El intervalo de sincronización debe ser un número entero de milisegundos"
+OFFLINE_INT_MSG = "El tiempo de desconexión debe ser un número entero de segundos"
+DOUBLE_MSG = "El tiempo de desconexión debe ser al menos el doble del intervalo de sincronización"
+
+
+def _settings(client, sync_ms="1000", offline="15"):
+    return client.post("/ajustes", data={"sync_ms": sync_ms, "offline_timeout_s": offline})
+
+
+def _stored(session):
+    session.rollback()
+    return control.get_settings(session)
+
+
+def test_a_new_sync_interval_bumps_the_version_once_and_reaches_the_device(logged_client, db_session):
+    before = _version(db_session)
+    r = _settings(logged_client, "2000", "15")
+    assert r.status_code == 303 and r.headers["location"] == "/ajustes?ok=1"
+    assert _version(db_session) == before + 1
+    assert _stored(db_session) == {"sync_ms": 2000, "offline_timeout_s": 15}
+    body = {"device_id": "casa-sala", "config_version": before}
+    sync = logged_client.post("/api/device/sync", json=body, headers={"X-Device-Token": TEST_TOKEN})
+    assert sync.status_code == 200 and sync.json()["config"]["sync_ms"] == 2000
+
+
+def test_the_offline_timeout_alone_saves_without_a_bump_and_unchanged_is_a_noop(logged_client, db_session):
+    before = _version(db_session)
+    assert _settings(logged_client, "1000", "20").status_code == 303
+    assert _version(db_session) == before
+    assert _stored(db_session)["offline_timeout_s"] == 20
+    assert len(_config_events(db_session)) == 1
+    assert _settings(logged_client, "1000", "20").status_code == 303
+    assert _version(db_session) == before and len(_config_events(db_session)) == 1
+
+
+@pytest.mark.parametrize("sync_ms, ok", [("500", True), ("60000", True), ("499", False), ("60001", False)])
+def test_sync_interval_range(logged_client, db_session, sync_ms, ok):
+    r = _settings(logged_client, sync_ms, "600")
+    if ok:
+        assert r.status_code == 303 and _stored(db_session)["sync_ms"] == int(sync_ms)
+    else:
+        assert r.status_code == 400 and _error(r) == SYNC_RANGE_MSG
+        assert _stored(db_session)["sync_ms"] == 1000
+
+
+@pytest.mark.parametrize("offline, sync_ms, ok", [("5", "500", True), ("600", "1000", True), ("4", "1000", False), ("601", "1000", False)])
+def test_offline_timeout_range(logged_client, db_session, offline, sync_ms, ok):
+    r = _settings(logged_client, sync_ms, offline)
+    if ok:
+        assert r.status_code == 303 and _stored(db_session)["offline_timeout_s"] == int(offline)
+    else:
+        assert r.status_code == 400 and _error(r) == OFFLINE_RANGE_MSG
+        assert _stored(db_session)["offline_timeout_s"] == 15
+
+
+def test_the_offline_timeout_must_be_at_least_two_sync_intervals(logged_client, db_session):
+    assert _settings(logged_client, "5000", "10").status_code == 303
+    r = _settings(logged_client, "5000", "9")
+    assert r.status_code == 400 and _error(r) == DOUBLE_MSG
+    assert _stored(db_session) == {"sync_ms": 5000, "offline_timeout_s": 10}
+    r = _settings(logged_client, "60000", "600")
+    assert r.status_code == 400 and _error(r) == DOUBLE_MSG
+
+
+@pytest.mark.parametrize("bad", ["", "  ", "1000.5", "1e3", "-1", "+5", "1,5", "\uff11\uff10\uff10\uff10", "abc", "99999999999999999999" * 300])
+def test_only_ascii_whole_numbers_are_accepted(logged_client, db_session, bad):
+    r = _settings(logged_client, sync_ms=bad)
+    assert r.status_code == 400
+    assert _error(r) in (SYNC_INT_MSG, SYNC_RANGE_MSG)
+    if bad.strip() and bad[0] != "9":
+        assert _error(r) == SYNC_INT_MSG
+    r = _settings(logged_client, offline=bad)
+    assert r.status_code == 400
+    assert _error(r) in (OFFLINE_INT_MSG, OFFLINE_RANGE_MSG)
+    if bad.strip() and bad[0] != "9":
+        assert _error(r) == OFFLINE_INT_MSG
+    assert _stored(db_session) == {"sync_ms": 1000, "offline_timeout_s": 15}
+
+
+def test_empty_fields_get_the_whole_number_messages(logged_client, db_session):
+    assert _error(_settings(logged_client, sync_ms="")) == SYNC_INT_MSG
+    assert _error(_settings(logged_client, offline="")) == OFFLINE_INT_MSG
+
+
+def test_the_first_failing_check_wins_in_the_fixed_order(logged_client, db_session):
+    assert _error(_settings(logged_client, "x", "y")) == SYNC_INT_MSG
+    assert _error(_settings(logged_client, "499", "y")) == SYNC_RANGE_MSG
+    assert _error(_settings(logged_client, "1000", "y")) == OFFLINE_INT_MSG
+    assert _error(_settings(logged_client, "1000", "4")) == OFFLINE_RANGE_MSG
+    page = logged_client.get("/ajustes").text
+    assert page.index("Intervalo de sincronización") < page.index("Tiempo para considerar desconectado")
+
+
+def test_a_missing_offline_row_reads_fifteen(logged_client, db_session):
+    from backend.app import alerts
+    from backend.app.models import Setting
+
+    db_session.rollback()
+    db_session.delete(db_session.get(Setting, "offline_timeout_s"))
+    db_session.commit()
+    assert control.get_settings(db_session)["offline_timeout_s"] == 15
+    assert alerts.offline_timeout_s(db_session) == 15
+    page = logged_client.get("/ajustes").text
+    assert 'name="offline_timeout_s"' in page and 'value="15"' in page
+
+
+def test_the_badge_threshold_follows_the_sync_interval(logged_client, db_session):
+    from datetime import datetime, timedelta, timezone
+
+    from tests.test_sync import _device, _req
+
+    t0 = datetime.now(timezone.utc)
+    control.record_sync(db_session, _device(db_session), _req(), t0)
+    db_session.commit()
+    assert control.snapshot(db_session, now=t0 + timedelta(seconds=4.9))["device"]["online"] is True
+    assert control.snapshot(db_session, now=t0 + timedelta(seconds=5.0))["device"]["online"] is False
+    assert _settings(logged_client, "5000", "15").status_code == 303
+    assert control.snapshot(db_session, now=t0 + timedelta(seconds=9.9))["device"]["online"] is True
+    assert control.snapshot(db_session, now=t0 + timedelta(seconds=10.0))["device"]["online"] is False
+
+
+def test_each_changing_save_adds_one_event_and_a_refusal_adds_none(logged_client, db_session):
+    before = _version(db_session)
+    assert _settings(logged_client, "5000", "20").status_code == 303
+    events = _config_events(db_session)
+    assert len(events) == 1 and events[0].user_id is not None and '"what": "settings"' in events[0].payload_json
+    assert _settings(logged_client, "5000", "9").status_code == 400
+    assert _settings(logged_client, "x", "y").status_code == 400
+    assert len(_config_events(db_session)) == 1
+    assert _version(db_session) == before + 1
+    assert _stored(db_session) == {"sync_ms": 5000, "offline_timeout_s": 20}
+
+
+def test_a_refusal_rerenders_what_was_typed(logged_client, db_session):
+    r = _settings(logged_client, "5000", "9")
+    assert r.status_code == 400 and 'value="5000"' in r.text and 'value="9"' in r.text
+
+
+def test_settings_routes_without_a_session_redirect_to_login(client):
+    assert client.get("/ajustes").status_code == 303
+    r = client.post("/ajustes", data={"sync_ms": "1000", "offline_timeout_s": "15"})
+    assert r.status_code == 303 and r.headers["location"] == "/login"
+
+
+def test_the_settings_page_shows_the_help_and_the_nav_links(logged_client):
+    page = logged_client.get("/ajustes").text
+    assert "/ajustes" in page and "Guardar" in page and "500" in page and "60000" in page
+
+
 # ------------------------------------------------------------------ tracer, real server and simulator (keep last)
 
 def _poll(check, timeout_s, step_s=0.1):
