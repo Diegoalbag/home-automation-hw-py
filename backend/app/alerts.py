@@ -9,11 +9,12 @@ import asyncio
 import logging
 from datetime import datetime, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from . import records
-from .models import Alert, Device, Room, Sensor
+from .models import Alert, Device, Event, Room, Sensor
+from .reasons import fmt_num
 
 log = logging.getLogger("uvicorn.error")
 
@@ -34,6 +35,10 @@ STATUS_FILTERS = {
     "todas": ("open", "acknowledged", "resolved"),
 }
 ACTIVE = STATUS_FILTERS["activas"]
+
+
+class AlertNotFound(LookupError):
+    pass
 
 
 def offline_timeout_s(session):
@@ -78,7 +83,8 @@ def resolve_alerts(session, type, now, room_id=None, sensor_id=None):
             Alert.sensor_id.is_(None) if sensor_id is None else Alert.sensor_id == sensor_id,
             Alert.room_id.is_(None) if room_id is None else Alert.room_id == room_id,
         )
-        .values(status="resolved", resolved_at=now)
+        # never earlier than the alert itself, even when two clocks disagree by a few seconds
+        .values(status="resolved", resolved_at=func.greatest(now, Alert.ts))
     )
     return session.execute(stmt).rowcount
 
@@ -120,6 +126,50 @@ def device_seen(session, device, prev_seen, now, source):
         records.add_event(session, "device_online", ts=now, payload={"device": device.name}, source=source)
 
 
+def check_range(session, sensor, value, now, source):
+    """Open or resolve the out_of_range alert of one sensor from one reading. Does not commit.
+
+    Bounds are inclusive and compared on the raw float; a null bound means no limit on that
+    side; a null value or a disabled sensor changes nothing."""
+    if value is None or not sensor.enabled:
+        return
+    lo, hi = sensor.valid_min, sensor.valid_max
+    out = (lo is not None and value < lo) or (hi is not None and value > hi)
+    if not out:
+        resolve_alerts(session, "out_of_range", now, room_id=sensor.room_id, sensor_id=sensor.id)
+        return
+    unit = " " + sensor.unit if sensor.unit and sensor.unit != "raw" else ""
+    message = "%s fuera de rango: %s%s (válido de %s a %s)" % (sensor.name, fmt_num(value), unit, fmt_num(lo), fmt_num(hi))
+    open_alert(
+        session, "out_of_range", message, now, room_id=sensor.room_id, sensor_id=sensor.id, value=value, source=source
+    )
+
+
+def check_stale(session, device, now, source):
+    """Open or resolve sensor_stale for every sensor of the device. Does not commit.
+
+    The last good sample is sensors.last_at, or the latest 'device_online' event when the
+    sensor never reported. Disabled sensors never go stale and lose their open alerts."""
+    online_since = session.scalar(select(func.max(Event.ts)).where(Event.type == "device_online"))
+    timeout = offline_timeout_s(session)
+    for sensor in session.scalars(select(Sensor).where(Sensor.device_id == device.id).order_by(Sensor.id)):
+        if not sensor.enabled:
+            resolve_alerts(session, "sensor_stale", now, room_id=sensor.room_id, sensor_id=sensor.id)
+            resolve_alerts(session, "out_of_range", now, room_id=sensor.room_id, sensor_id=sensor.id)
+            continue
+        seen = [t for t in (sensor.last_at, online_since) if t is not None]
+        if not seen:
+            continue
+        silent_s = (now - max(seen)).total_seconds()
+        if silent_s >= timeout:
+            message = "%s sin lecturas desde hace %d s" % (sensor.name, int(silent_s))
+            open_alert(
+                session, "sensor_stale", message, now, room_id=sensor.room_id, sensor_id=sensor.id, source=source
+            )
+        else:
+            resolve_alerts(session, "sensor_stale", now, room_id=sensor.room_id, sensor_id=sensor.id)
+
+
 def check_once(sessions):
     """One watchdog tick on its own session."""
     with sessions() as session:
@@ -157,6 +207,27 @@ def list_alerts(session, estado="activas", page=1, per_page=50):
         .offset((page - 1) * per_page)
     )
     return list(session.scalars(stmt))
+
+
+def acknowledge(session, alert_id, user_id, now):
+    """Acknowledge an open alert. Returns True when it changed, False when it already was.
+
+    Acknowledging never resolves: the alert stays active until its condition clears."""
+    alert = session.scalar(select(Alert).where(Alert.id == alert_id).with_for_update())
+    if alert is None:
+        session.rollback()
+        raise AlertNotFound(alert_id)
+    if alert.status == "resolved":
+        session.rollback()
+        raise ValueError("La alerta ya está resuelta")
+    if alert.status == "acknowledged":
+        session.rollback()
+        return False
+    alert.status = "acknowledged"
+    alert.acknowledged_by = user_id
+    alert.acknowledged_at = now
+    session.commit()
+    return True
 
 
 def alert_rows(session, alerts):

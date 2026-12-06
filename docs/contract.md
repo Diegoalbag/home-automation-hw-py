@@ -51,7 +51,7 @@ Cabecera obligatoria `X-Device-Token`. El servidor busca el dispositivo cuyo nom
 - El servidor pone la hora y deduce el instante de cada lectura a partir de `age_ms`. El dispositivo nunca envía hora de reloj.
 - El modo Manual es estado deseado dentro de la configuración (`mode`, `manual_on`) y cada cambio incrementa `version`.
 - El servidor guarda el documento en la base de datos y lo construye con `build_device_config()`. Envía `config` siempre que la `config_version` del dispositivo difiera de `settings.config_version` (más antigua o más nueva); si coinciden, responde sin `config`.
-- Cada sincronización aceptada actualiza `devices` (`last_seen_at`, `online`, `applied_version`), `sensors.last_value` y `sensors.last_at` (hora del servidor menos `age_ms`; un `value` nulo conserva el anterior), `rooms.light_on`, `rooms.light_reason` y `rooms.light_at`, y `settings.device_source` (`sim` o `board`). Los ids de sensor o habitación desconocidos se ignoran. En la Fase 2 no se insertan filas en `readings`, `events` ni `alerts`.
+- Cada sincronización aceptada actualiza `devices` (`last_seen_at`, `online`, `applied_version`), `sensors.last_value` y `sensors.last_at` (hora del servidor menos `age_ms`; un `value` nulo conserva el anterior), `rooms.light_on`, `rooms.light_reason` y `rooms.light_at`, y `settings.device_source` (`sim` o `board`). Los ids de sensor o habitación desconocidos se ignoran. Desde la Fase 3 cada sincronización también guarda lecturas submuestreadas, eventos y alertas, según `docs/decisiones.md` DEC-10.
 - El indicador "en línea" de la interfaz se calcula solo con `devices.last_seen_at`: en línea mientras la última señal tenga menos de 5 s.
 
 ## 4. Documento de configuración

@@ -1,6 +1,6 @@
 # Registro de decisiones
 
-Decisiones de diseño del proyecto Casa Domótica. Cada entrada indica fecha, contexto, decisión, consecuencias y reversibilidad. Los planes 01-04 y 01-05 agregan `DEC-07` (placa ESP8266) y `DEC-08` (firewall de macOS).
+Decisiones de diseño del proyecto Casa Domótica. Cada entrada indica fecha, contexto, decisión, consecuencias y reversibilidad. `DEC-07` (placa ESP8266) la agregó el plan 01-04; `DEC-08` y `DEC-09` pertenecen a los planes 01-05 y 01-06; el plan 03-01 agrega `DEC-10`.
 
 ## DEC-01 Maqueta ya impresa por el usuario (D-01)
 
@@ -72,3 +72,18 @@ Decisiones de diseño del proyecto Casa Domótica. Cada entrada indica fecha, co
   - `.claude/CLAUDE.md` queda desactualizado hasta que el usuario lo regenere.
 - **Evidencia:** la ruta del compilador copiada en esta entrada, `docs/evidence/01-04-pytest.txt`, y en el plan 01-05 `chip-id.txt` y `flash.txt`.
 - **Reversibilidad:** costly (mapa de pines, límite de un sensor analógico, imagen y herramienta de compilación).
+
+## DEC-10 Registro de datos y alertas (Fase 3)
+
+- **Fecha:** 2026-12-02
+- **Contexto:** desde la fase 3 la base de datos guarda lo que hizo la casa (lecturas, eventos y alertas). Esas filas llegan de varios productores: la placa, el simulador, el sembrador de datos de demostración (plan 03-03) y las acciones del usuario. El esquema de la fase 1 no distingue el origen, y los informes y gráficas necesitan etiquetar lo simulado.
+- **Decisión:**
+  - Columna `source` (`board`, `sim`, `demo`, `app`) en `readings`, `events` y `alerts`, con restricción `CHECK` (`ck_<tabla>_source`) y valor por defecto `board`. Se eligió una columna de cuatro valores y no un booleano `sim`, porque un booleano no distingue las filas vivas del simulador de las sembradas para la demostración, y el sembrador debe reemplazar solo las suyas.
+  - Actualización en el lugar: `models.upgrade_schema` agrega la columna con `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`. Corre al iniciar el servidor y con `python -m backend.app.seed --upgrade`; no borra ni reescribe datos y es idempotente.
+  - Almacenamiento submuestreado: una lectura de un sensor habilitado se guarda solo si el sensor no tiene fila, si el cambio respecto de la última fila guardada supera estrictamente su `deadband`, o si pasaron al menos 10 s (`HEARTBEAT_S`) desde esa fila. Un valor nulo, un sensor desconocido o uno deshabilitado no guardan nada.
+  - Eventos con hora del servidor, cada uno en la misma transacción que el cambio que registra: `light` (cambia el estado reportado de una habitación), `mode`, `config` (encendido manual o edición de regla), `device_online`, `device_offline`, `login`, `logout` y `dev_<tipo>` (evento del dispositivo, a la hora del servidor menos `age_ms`). Los eventos de usuario llevan `user_id`; ninguno guarda contraseñas, el token del dispositivo ni datos de sesión.
+  - Tres tipos de alerta: `device_offline` (crítica), `out_of_range` y `sensor_stale`. El umbral `offline_timeout_s` (15 s, tabla `settings`) sirve para la desconexión y también para «sensor sin datos». Los límites `valid_min` y `valid_max` son inclusivos y un límite nulo significa sin límite.
+  - Una sola alerta activa (abierta o reconocida) por tipo y origen: el índice parcial único `uq_alert_open` y `INSERT ... ON CONFLICT DO NOTHING`. Reconocer no resuelve: la alerta sigue activa hasta que la condición desaparece y el sistema la resuelve.
+  - Vigilante de desconexión en el proceso del servidor, cada 1 s (`ALERT_WATCHDOG=0` solo lo apaga en las pruebas). Tanto el vigilante como la sincronización bloquean la fila del dispositivo (`SELECT ... FOR UPDATE`) antes de decidir, y el vigilante resuelve también una alerta que ya no corresponde, de modo que una carrera perdida se corrige en el siguiente tick.
+- **Consecuencias:** la historia crece como mucho una fila por sensor cada 10 s más los cambios mayores que la banda muerta. Un servidor caído no vigila: si el dispositivo sigue callado al volver a arrancar, la alerta se abre en el primer tick. La base `casa` existente se actualiza con `--upgrade`; sus sensores conservan `valid_min` y `valid_max` nulos (sin alerta de rango) hasta que se editen.
+- **Reversibilidad:** costly (tres planes de la fase 3 leen `source`, el diagrama entidad-relación y `docs/schema.sql` lo muestran).

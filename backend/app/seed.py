@@ -1,6 +1,8 @@
 """Seed the database from the config document (shared/sala_config.json).
 
-CLI: python -m backend.app.seed [--reset]   (needs DATABASE_URL and DEVICE_TOKEN)
+CLI: python -m backend.app.seed [--reset | --upgrade]
+  --upgrade adds columns introduced after the database was created, in place (needs only DATABASE_URL);
+  the other paths also need DEVICE_TOKEN.
 Only sha256(DEVICE_TOKEN) is stored, never the token itself.
 """
 import argparse
@@ -14,7 +16,7 @@ from dotenv import load_dotenv
 from sqlalchemy import func, select, text
 
 from .db import make_engine, make_sessionmaker
-from .models import Base, Device, Room, Rule, Sensor, Setting
+from .models import Base, Device, Room, Rule, Sensor, Setting, upgrade_schema
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = ROOT / "shared" / "sala_config.json"
@@ -24,6 +26,17 @@ CONFIG_PATH = ROOT / "shared" / "sala_config.json"
 load_dotenv(ROOT / ".env")
 
 DEVICE_NAME = "casa-sala"
+
+# Valid reading range by driver; None means "params.max_cm" (the ultrasonic sensor's own limit).
+VALID_RANGE_BY_DRIVER = {"adc": (0, 65535), "digital": (0, 1), "hcsr04": (0, None)}
+OFFLINE_TIMEOUT_S = "15"
+
+
+def _valid_range(sensor):
+    lo, hi = VALID_RANGE_BY_DRIVER.get(sensor["driver"], (None, None))
+    if hi is None and sensor["driver"] == "hcsr04":
+        hi = sensor.get("params", {}).get("max_cm")
+    return lo, hi
 
 
 def load_config(path=CONFIG_PATH):
@@ -77,6 +90,7 @@ def seed(session, config, device_token):
         )
     session.flush()
     for s in config["sensors"]:
+        valid_min, valid_max = _valid_range(s)
         session.add(
             Sensor(
                 id=s["id"],
@@ -88,6 +102,8 @@ def seed(session, config, device_token):
                 pin=s.get("pin"),
                 poll_ms=s.get("poll_ms", 200),
                 deadband=s.get("deadband", 0),
+                valid_min=valid_min,
+                valid_max=valid_max,
                 params_json=json.dumps(s.get("params", {}), sort_keys=True),
             )
         )
@@ -96,6 +112,7 @@ def seed(session, config, device_token):
         session.add_all(_rule_rows(r["id"], r.get("auto") or {}))
     session.add(Setting(key="config_version", value=str(config["version"])))
     session.add(Setting(key="sync_ms", value=str(config["sync_ms"])))
+    session.add(Setting(key="offline_timeout_s", value=OFFLINE_TIMEOUT_S))
     session.flush()
     # Rooms and sensors went in with the config's explicit ids: move their id sequences
     # past them, or the next insert without an id would collide with id 1.
@@ -110,7 +127,20 @@ def seed(session, config, device_token):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m backend.app.seed")
     parser.add_argument("--reset", action="store_true", help="borra todas las tablas antes de sembrar")
+    parser.add_argument("--upgrade", action="store_true", help="actualiza el esquema en el lugar, sin sembrar")
     args = parser.parse_args(argv)
+
+    if args.upgrade:
+        if not os.environ.get("DATABASE_URL", ""):
+            print("Falta DATABASE_URL: defínelo en .env (ver .env.example)", file=sys.stderr)
+            raise SystemExit(2)
+        engine = make_engine()
+        try:
+            upgrade_schema(engine)
+        finally:
+            engine.dispose()
+        print("Esquema actualizado")
+        return
 
     token = os.environ.get("DEVICE_TOKEN", "")
     if not token:
@@ -127,6 +157,7 @@ def main(argv=None):
             print("Reiniciando el esquema: se borran todas las tablas")
             Base.metadata.drop_all(engine)
         Base.metadata.create_all(engine)
+        upgrade_schema(engine)
         with make_sessionmaker(engine)() as session:
             seed(session, config, token)
             rooms = session.scalar(select(func.count()).select_from(Room))

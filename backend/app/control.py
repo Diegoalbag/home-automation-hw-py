@@ -149,6 +149,7 @@ def record_sync(session, device, body, now):
         sensor.last_at = now - timedelta(milliseconds=reading.age_ms)
         if sensor.enabled:
             records.store_reading(session, sensor, reading.value, sensor.last_at, source)
+            alerts.check_range(session, sensor, reading.value, now, source)
 
     rooms = {r.id: r for r in session.scalars(select(Room).where(Room.device_id == device.id))}
     for light in body.lights:
@@ -174,6 +175,7 @@ def record_sync(session, device, body, now):
     stmt = pg_insert(Setting).values(key="device_source", value=source)
     session.execute(stmt.on_conflict_do_update(index_elements=[Setting.key], set_={"value": stmt.excluded.value}))
     alerts.device_seen(session, device, prev_seen, now, source)
+    alerts.check_stale(session, device, now, source)
 
 
 def _room_for_update(session, room_id):

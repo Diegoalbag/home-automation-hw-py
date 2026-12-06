@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict LFcHOXANkHjl0Owmh14hCLEkau5SodgOwhkm18Ne5fJq3qsgAdjeOsdZDv0jgAB
+\restrict 4kSyIGBKnief6H26gfk7OFeObkxgkULV5s7LiMZlen2EWqwLAmxLOqyx8Wqp22T
 
 -- Dumped from database version 18.7 (Homebrew)
 -- Dumped by pg_dump version 18.7 (Homebrew)
@@ -40,7 +40,9 @@ CREATE TABLE public.alerts (
     acknowledged_by integer,
     acknowledged_at timestamp with time zone,
     resolved_at timestamp with time zone,
+    source text DEFAULT 'board'::text NOT NULL,
     CONSTRAINT ck_alerts_severity CHECK ((severity = ANY (ARRAY['info'::text, 'warning'::text, 'critical'::text]))),
+    CONSTRAINT ck_alerts_source CHECK ((source = ANY (ARRAY['board'::text, 'sim'::text, 'demo'::text, 'app'::text]))),
     CONSTRAINT ck_alerts_status CHECK ((status = ANY (ARRAY['open'::text, 'acknowledged'::text, 'resolved'::text])))
 );
 
@@ -110,7 +112,9 @@ CREATE TABLE public.events (
     room_id integer,
     sensor_id integer,
     user_id integer,
-    payload_json text
+    payload_json text,
+    source text DEFAULT 'board'::text NOT NULL,
+    CONSTRAINT ck_events_source CHECK ((source = ANY (ARRAY['board'::text, 'sim'::text, 'demo'::text, 'app'::text])))
 );
 
 
@@ -142,7 +146,9 @@ CREATE TABLE public.readings (
     id integer NOT NULL,
     sensor_id integer NOT NULL,
     value double precision NOT NULL,
-    ts timestamp with time zone DEFAULT now() NOT NULL
+    ts timestamp with time zone DEFAULT now() NOT NULL,
+    source text DEFAULT 'board'::text NOT NULL,
+    CONSTRAINT ck_readings_source CHECK ((source = ANY (ARRAY['board'::text, 'sim'::text, 'demo'::text, 'app'::text])))
 );
 
 
@@ -617,5 +623,5 @@ ALTER TABLE ONLY public.sensors
 -- PostgreSQL database dump complete
 --
 
-\unrestrict LFcHOXANkHjl0Owmh14hCLEkau5SodgOwhkm18Ne5fJq3qsgAdjeOsdZDv0jgAB
+\unrestrict 4kSyIGBKnief6H26gfk7OFeObkxgkULV5s7LiMZlen2EWqwLAmxLOqyx8Wqp22T
 

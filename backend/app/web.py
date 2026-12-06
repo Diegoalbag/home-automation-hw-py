@@ -2,6 +2,8 @@
 import asyncio
 import json
 import logging
+from datetime import datetime, timezone
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -167,10 +169,66 @@ def activity(request: Request, user=Depends(require_user), session=Depends(get_d
     return templates.TemplateResponse(request, "_timeline.html", {"events": records.recent_events(session)})
 
 
+MSG_ALERT = "Alerta no encontrada"
+ESTADO_OPTIONS = (
+    ("activas", "Activas"),
+    ("abiertas", "Abiertas"),
+    ("reconocidas", "Reconocidas"),
+    ("resueltas", "Resueltas"),
+    ("todas", "Todas"),
+)
+ALERTS_PER_PAGE = 50
+
+
+def _page_number(text):
+    try:
+        return max(1, int(text))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _alert_page(request, session, user, estado, pagina=1, error=None, status=200):
+    """The alert list for one status filter; on a refused request the Spanish error is shown above it."""
+    rows = []
+    if estado in alerts.STATUS_FILTERS:
+        rows = alerts.alert_rows(session, alerts.list_alerts(session, estado, pagina, ALERTS_PER_PAGE))
+    ctx = {
+        "user": user,
+        "alerts": rows,
+        "estado": estado if estado in alerts.STATUS_FILTERS else "activas",
+        "options": ESTADO_OPTIONS,
+        "pagina": pagina,
+        "has_next": len(rows) == ALERTS_PER_PAGE,
+        "error": error,
+    }
+    return templates.TemplateResponse(request, "alerts.html", ctx, status_code=status)
+
+
 @router.get("/alertas", response_class=HTMLResponse)
-def alert_page(request: Request, user=Depends(require_user), session=Depends(get_db)):
-    rows = alerts.alert_rows(session, alerts.list_alerts(session))
-    return templates.TemplateResponse(request, "alerts.html", {"user": user, "alerts": rows})
+def alert_page(
+    request: Request, estado: str = "activas", pagina: str = "1", user=Depends(require_user), session=Depends(get_db)
+):
+    if estado not in alerts.STATUS_FILTERS:
+        return _alert_page(request, session, user, estado, error="Estado no válido", status=400)
+    return _alert_page(request, session, user, estado, _page_number(pagina))
+
+
+@router.post("/alertas/{alert_id}/reconocer")
+def alert_acknowledge(
+    request: Request,
+    alert_id: int,
+    estado: str = Form("activas"),
+    user=Depends(require_user),
+    session=Depends(get_db),
+):
+    estado = estado if estado in alerts.STATUS_FILTERS else "activas"
+    try:
+        alerts.acknowledge(session, alert_id, user.id, datetime.now(timezone.utc))
+    except alerts.AlertNotFound:
+        return _alert_page(request, session, user, estado, error=MSG_ALERT, status=404)
+    except ValueError as e:
+        return _alert_page(request, session, user, estado, error=str(e), status=400)
+    return RedirectResponse("/alertas?estado=%s" % quote(estado), status_code=303)
 
 
 @router.get("/api/state")
