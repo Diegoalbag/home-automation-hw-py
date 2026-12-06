@@ -259,7 +259,8 @@ def test_identical_syncs_leave_identical_state_and_add_no_rows(db_session):
     assert _row_state(db_session) == first
     assert db_session.scalar(select(Device.last_seen_at)) == t2 != seen1
     assert db_session.scalar(select(Sensor.last_at).where(Sensor.id == 1)) == at1 + timedelta(seconds=3)
-    assert _count_rows(db_session) == [0, 0, 0]
+    # Only the first sync of a device that never reported adds a row: its 'device_online' event.
+    assert _count_rows(db_session) == [0, 1, 0]
 
 
 # --------------------------------------------------- mode, manual and bumps

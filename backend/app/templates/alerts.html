@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Alertas · Casa Domótica{% endblock %}
+{% block content %}
+<h1>Alertas</h1>
+<section class="card" aria-label="Lista de alertas">
+  {% if alerts %}
+  <table class="alerts">
+    <thead><tr><th>Hora</th><th>Tipo</th><th>Origen</th><th>Mensaje</th><th>Estado</th></tr></thead>
+    <tbody>
+    {% for a in alerts %}
+      <tr id="alert-{{ a.id }}" class="alert-row" data-status="{{ a.status }}" data-severity="{{ a.severity }}">
+        <td><time>{{ a.time_text }}</time></td>
+        <td>{{ a.type_text }}</td>
+        <td>{{ a.origin }}</td>
+        <td>{{ a.message }}{% if a.simulated %} <span class="tag-sim">simulado</span>{% endif %}</td>
+        <td><strong class="alert-status" data-status="{{ a.status }}">{{ a.status_text }}</strong></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>No hay alertas con este estado</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,4 +1,6 @@
 """Casa Domótica backend (Phase 1 skeleton): /ping and POST /api/device/sync."""
+import asyncio
+import contextlib
 import logging
 import secrets
 import socket
@@ -14,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import control
+from . import alerts, control, models
 from .auth import LoginRequired
 from .auth import router as auth_router
 from .db import make_engine, make_sessionmaker
@@ -47,9 +49,17 @@ async def lifespan(app):
     log.info("Casa Domótica escuchando en http://%s:8000", _primary_ip())
     app.state.engine = make_engine()
     app.state.sessions = make_sessionmaker(app.state.engine)
+    models.upgrade_schema(app.state.engine)  # adds columns added since the database was created
+    watchdog = None
+    if alerts.watchdog_enabled(os.environ):  # the offline watchdog runs in the server process
+        watchdog = asyncio.create_task(alerts.watchdog(app.state.sessions))
     try:
         yield
     finally:
+        if watchdog is not None:
+            watchdog.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await watchdog
         app.state.engine.dispose()
 
 

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sse_starlette.sse import EventSourceResponse
 
-from . import control
+from . import alerts, control
 from .auth import LoginRequired, get_db, require_user, templates
 from .models import User
 from .reasons import OP_TEXT, fmt_num, reason_text
@@ -148,6 +148,12 @@ def _apply(request, session, room_id, call):
 def house(request: Request, user=Depends(require_user), session=Depends(get_db)):
     ctx = {"user": user, "view": build_view(session), "errors": {}, "page_error": None}
     return templates.TemplateResponse(request, "dashboard.html", ctx)
+
+
+@router.get("/alertas", response_class=HTMLResponse)
+def alert_page(request: Request, user=Depends(require_user), session=Depends(get_db)):
+    rows = alerts.alert_rows(session, alerts.list_alerts(session))
+    return templates.TemplateResponse(request, "alerts.html", {"user": user, "alerts": rows})
 
 
 @router.get("/api/state")

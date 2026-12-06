@@ -114,12 +114,12 @@ def lan_ip():
     return ip
 
 
-@pytest.fixture(scope="module")
-def backend_server():
+def _run_backend(extra_env):
+    """Start a real uvicorn server on the guarded test database; yields (host, port)."""
     url = test_db_url()
     reset_and_seed(url)
     port = free_port()
-    env = dict(os.environ, DATABASE_URL=url, DEVICE_TOKEN=TEST_TOKEN, SECRET_KEY=TEST_SECRET_KEY)
+    env = dict(os.environ, DATABASE_URL=url, DEVICE_TOKEN=TEST_TOKEN, SECRET_KEY=TEST_SECRET_KEY, **extra_env)
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", str(port)],
         cwd=str(ROOT),
@@ -149,6 +149,18 @@ def backend_server():
         proc.kill()
 
 
+@pytest.fixture(scope="module")
+def backend_server():
+    """The server with the offline watchdog off, so rows only change when a test changes them."""
+    yield from _run_backend({"ALERT_WATCHDOG": "0"})
+
+
+@pytest.fixture(scope="module")
+def watchdog_server():
+    """The server as it runs for real: the offline watchdog is on."""
+    yield from _run_backend({"ALERT_WATCHDOG": "1"})
+
+
 @pytest.fixture
 def client(db_url, monkeypatch):
     """TestClient on the seeded test database; redirects are NOT followed so tests see the 303."""
@@ -157,6 +169,7 @@ def client(db_url, monkeypatch):
     from backend.app.main import app
 
     monkeypatch.setenv("DATABASE_URL", db_url)
+    monkeypatch.setenv("ALERT_WATCHDOG", "0")
     with TestClient(app, follow_redirects=False) as c:
         yield c
 

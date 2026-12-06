@@ -14,10 +14,24 @@ from sqlalchemy import (
     Text,
     func,
     false,
+    inspect,
     text,
     true,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+# Where a row came from: the real board, the simulator, the demo seeder or a user action.
+SOURCES = ("board", "sim", "demo", "app")
+_SOURCES_SQL = ",".join("'%s'" % s for s in SOURCES)
+
+
+def _source_check(table):
+    return CheckConstraint("source IN (%s)" % _SOURCES_SQL, name="ck_%s_source" % table)
+
+
+def _source_column():
+    return mapped_column(Text, server_default=text("'board'"))
 
 
 class Base(DeclarativeBase):
@@ -114,17 +128,18 @@ class Setting(Base):
 
 class Reading(Base):
     __tablename__ = "readings"
-    __table_args__ = (Index("idx_readings_sensor_ts", "sensor_id", "ts"),)
+    __table_args__ = (Index("idx_readings_sensor_ts", "sensor_id", "ts"), _source_check("readings"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     sensor_id: Mapped[int] = mapped_column(ForeignKey("sensors.id", ondelete="CASCADE"))
     value: Mapped[float]
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    source: Mapped[str] = _source_column()
 
 
 class Event(Base):
     __tablename__ = "events"
-    __table_args__ = (Index("idx_events_ts", "ts"),)
+    __table_args__ = (Index("idx_events_ts", "ts"), _source_check("events"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -133,6 +148,7 @@ class Event(Base):
     sensor_id: Mapped[int | None] = mapped_column(ForeignKey("sensors.id"))
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     payload_json: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = _source_column()
 
 
 class Alert(Base):
@@ -140,6 +156,7 @@ class Alert(Base):
     __table_args__ = (
         CheckConstraint("severity IN ('info','warning','critical')", name="ck_alerts_severity"),
         CheckConstraint("status IN ('open','acknowledged','resolved')", name="ck_alerts_status"),
+        _source_check("alerts"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -154,6 +171,7 @@ class Alert(Base):
     acknowledged_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    source: Mapped[str] = _source_column()
 
 
 # One open (or acknowledged) alert per type and source: dedupe at the DB level.
@@ -165,3 +183,29 @@ Index(
     unique=True,
     postgresql_where=text("status IN ('open','acknowledged')"),
 )
+
+
+def upgrade_schema(engine):
+    """Bring an existing casa database up to the current models, in place and without data loss.
+
+    create_all adds missing tables; the `source` column of readings, events and alerts is added
+    with ADD COLUMN IF NOT EXISTS only where it is missing (a table that has it is not touched,
+    so no lock is taken), and running this twice changes nothing.
+    """
+    Base.metadata.create_all(engine)
+    inspector = inspect(engine)
+    missing = [
+        table
+        for table in ("readings", "events", "alerts")
+        if "source" not in {c["name"] for c in inspector.get_columns(table)}
+    ]
+    if not missing:
+        return
+    with engine.begin() as conn:
+        for table in missing:
+            conn.execute(
+                text(
+                    "ALTER TABLE %s ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'board' "
+                    "CONSTRAINT ck_%s_source CHECK (source IN (%s))" % (table, table, _SOURCES_SQL)
+                )
+            )

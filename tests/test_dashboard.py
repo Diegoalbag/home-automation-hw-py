@@ -9,6 +9,7 @@ import http.cookiejar
 import json
 import os
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -275,6 +276,10 @@ def test_api_state_includes_the_spanish_texts(logged_client):
 
 # ------------------------------------------------------------------ AUTH-04 over the final route set
 
+# GET routes that only read; every other swept route must be POST.
+READ_ROUTES = {"/", "/api/state", "/api/stream", "/alertas"}
+
+
 def _swept_routes():
     """Every (method, path) the app serves. FastAPI 0.16x keeps included routers lazy, so
     app.routes does not list them; the generated schema does, through the public method."""
@@ -288,7 +293,7 @@ def test_every_route_outside_the_public_ones_needs_a_session(client):
     for method, path in _swept_routes():
         if path in PUBLIC_PATHS:
             continue
-        url = path.replace("{room_id}", "1").replace("{rule_id}", "1")
+        url = re.sub(r"\{[^}]+\}", "1", path)
         r = client.request(method, url)
         assert r.status_code in (303, 401), (method, path, r.status_code)
         if r.status_code == 303:
@@ -299,7 +304,7 @@ def test_every_route_outside_the_public_ones_needs_a_session(client):
 
 def test_state_changing_routes_are_post_only(client):
     for method, path in _swept_routes():
-        if path in PUBLIC_PATHS or path in ("/", "/api/state", "/api/stream"):
+        if path in PUBLIC_PATHS or path in READ_ROUTES:
             continue
         assert method == "POST", (method, path)
     # and a GET on a control route is not a thing

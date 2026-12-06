@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from . import alerts
 from .models import Device, Room, Rule, Sensor, Setting
 
 # The badge turns "sin señal" when the last device report is at least this old (seconds).
@@ -123,10 +124,18 @@ def build_device_config(session):
 
 
 def record_sync(session, device, body, now):
-    """Store what the device reported. Only UPDATE/upsert: readings, events and alerts are Phase 3.
+    """Store what the device reported: device, sensor and room state, plus the events and alerts
+    that follow from it (connection changes, offline alert resolved).
 
-    Does not commit. Unknown sensor or room ids are skipped, a null value keeps last_value.
+    Does not commit. The device row is locked first, so a watchdog check running at the same
+    moment sees all of this sync or none of it. Unknown sensor or room ids are skipped, a null
+    value keeps last_value.
     """
+    session.execute(
+        select(Device).where(Device.id == device.id).with_for_update().execution_options(populate_existing=True)
+    )
+    prev_seen = device.last_seen_at
+    source = "sim" if body.sim else "board"
     device.last_seen_at = now
     device.online = True
     device.applied_version = body.config_version
@@ -148,8 +157,9 @@ def record_sync(session, device, body, now):
         room.light_reason = light.reason
         room.light_at = now
 
-    stmt = pg_insert(Setting).values(key="device_source", value="sim" if body.sim else "board")
+    stmt = pg_insert(Setting).values(key="device_source", value=source)
     session.execute(stmt.on_conflict_do_update(index_elements=[Setting.key], set_={"value": stmt.excluded.value}))
+    alerts.device_seen(session, device, prev_seen, now, source)
 
 
 def _room_for_update(session, room_id):
