@@ -14,6 +14,7 @@ from pwdlib import PasswordHash
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from . import records
 from .models import User
 
 templates = Jinja2Templates(directory=Path(__file__).resolve().parent / "templates")
@@ -94,6 +95,12 @@ def _login(request, user):
 router = APIRouter()
 
 
+def _log_event(session, type, user_id):
+    """A login or logout event: only the user id, never a name, password or form field."""
+    records.add_event(session, type, user_id=user_id, source="app")
+    session.commit()
+
+
 def _form(request, name, error=None, username="", status_code=200):
     return templates.TemplateResponse(
         request, name, {"user": None, "error": error, "username": username}, status_code=status_code
@@ -112,6 +119,7 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
     if user is None or not ok:
         return _form(request, "login.html", MSG_LOGIN, username, 400)
     _login(request, user)
+    _log_event(session, "login", user.id)
     return RedirectResponse("/", status_code=303)
 
 
@@ -138,10 +146,14 @@ def register(
     except UserExists:
         return _form(request, "register.html", MSG_EXISTS, username, 400)
     _login(request, user)
+    _log_event(session, "login", user.id)
     return RedirectResponse("/", status_code=303)
 
 
 @router.post("/logout")
-def logout(request: Request):
+def logout(request: Request, session=Depends(get_db)):
+    user_id = request.session.get("user_id")
     request.session.clear()
+    if user_id is not None and session.get(User, user_id) is not None:
+        _log_event(session, "logout", user_id)
     return RedirectResponse("/login", status_code=303)

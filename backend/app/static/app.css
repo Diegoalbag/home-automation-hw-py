@@ -48,6 +48,13 @@ td.value { font-size: 1.5rem; font-weight: 700; }
 .rule-form { border-top: 1px solid var(--line); padding-top: 0.5rem; }
 .rule-role { font-weight: 700; margin-bottom: 0.25rem; }
 
+/* Actividad reciente: one compact row per event, the time in the muted color. */
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline li { padding: 0.25rem 0; border-bottom: 1px solid var(--line); font-size: 0.95rem; }
+.timeline li:last-child { border-bottom: 0; }
+.timeline time { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 0.5rem; }
+.timeline .empty { color: var(--muted); }
+
 .dashboard { display: block; }
 .status h2 { margin-bottom: 0.5rem; }
 

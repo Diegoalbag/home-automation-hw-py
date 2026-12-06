@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sse_starlette.sse import EventSourceResponse
 
-from . import alerts, control
+from . import alerts, control, records
 from .auth import LoginRequired, get_db, require_user, templates
 from .models import User
 from .reasons import OP_TEXT, fmt_num, reason_text
@@ -113,7 +113,13 @@ def _error(request, session, room_id, message, status):
         ctx = {"room": room, "sensors": _room_sensors(view, room_id), "errors": {room_id: message}}
         return templates.TemplateResponse(request, "_room.html", ctx)
     errors = {room_id: message} if room is not None else {}
-    ctx = {"user": _current(request), "view": view, "errors": errors, "page_error": None if room else message}
+    ctx = {
+        "user": _current(request),
+        "view": view,
+        "events": records.recent_events(session),
+        "errors": errors,
+        "page_error": None if room else message,
+    }
     return templates.TemplateResponse(request, "dashboard.html", ctx, status_code=status)
 
 
@@ -146,8 +152,19 @@ def _apply(request, session, room_id, call):
 
 @router.get("/", response_class=HTMLResponse)
 def house(request: Request, user=Depends(require_user), session=Depends(get_db)):
-    ctx = {"user": user, "view": build_view(session), "errors": {}, "page_error": None}
+    ctx = {
+        "user": user,
+        "view": build_view(session),
+        "events": records.recent_events(session),
+        "errors": {},
+        "page_error": None,
+    }
     return templates.TemplateResponse(request, "dashboard.html", ctx)
+
+
+@router.get("/api/actividad", response_class=HTMLResponse)
+def activity(request: Request, user=Depends(require_user), session=Depends(get_db)):
+    return templates.TemplateResponse(request, "_timeline.html", {"events": records.recent_events(session)})
 
 
 @router.get("/alertas", response_class=HTMLResponse)
@@ -176,7 +193,7 @@ def stream(request: Request):
 def room_mode(
     request: Request, room_id: int, mode: str = Form(""), user=Depends(require_user), session=Depends(get_db)
 ):
-    return _apply(request, session, room_id, lambda: control.set_room_mode(session, room_id, mode))
+    return _apply(request, session, room_id, lambda: control.set_room_mode(session, room_id, mode, user_id=user.id))
 
 
 @router.post("/rooms/{room_id}/manual")
@@ -188,7 +205,7 @@ def room_manual(
             if session.get(control.Room, room_id) is None:
                 raise control.RoomNotFound(room_id)
             raise ValueError(MSG_ON)
-        control.set_manual_on(session, room_id, on == "1")
+        control.set_manual_on(session, room_id, on == "1", user_id=user.id)
 
     return _apply(request, session, room_id, call)
 
@@ -207,5 +224,7 @@ def room_rule(
 ):
     return _apply(
         request, session, room_id,
-        lambda: control.update_rule(session, room_id, rule_id, sensor_id, op, threshold, hysteresis),
+        lambda: control.update_rule(
+            session, room_id, rule_id, sensor_id, op, threshold, hysteresis, user_id=user.id
+        ),
     )

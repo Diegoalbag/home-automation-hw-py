@@ -15,6 +15,12 @@
       {% set sensors = view.sensors | selectattr("room_id", "equalto", room.id) | list %}
       {% include "_room.html" %}
     {% endfor %}
+    <section class="card activity" aria-labelledby="activity-title">
+      <h2 id="activity-title">Actividad reciente</h2>
+      <div hx-get="/api/actividad" hx-trigger="every 3s" hx-swap="innerHTML">
+        {% set events = events | default([]) %}{% include "_timeline.html" %}
+      </div>
+    </section>
   </div>
 </div>
 <script src="/static/dashboard.js" defer></script>

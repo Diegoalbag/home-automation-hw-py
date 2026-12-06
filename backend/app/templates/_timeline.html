@@ -1,0 +1,7 @@
+<ol id="timeline" class="timeline">
+{% for e in events %}
+  <li><time>{{ e.time_text }}</time> <span>{{ e.text }}</span></li>
+{% else %}
+  <li class="empty">Sin actividad todavía</li>
+{% endfor %}
+</ol>

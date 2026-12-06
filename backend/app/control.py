@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from . import alerts
+from . import alerts, records
 from .models import Device, Room, Rule, Sensor, Setting
 
 # The badge turns "sin señal" when the last device report is at least this old (seconds).
@@ -147,15 +147,29 @@ def record_sync(session, device, body, now):
             continue
         sensor.last_value = reading.value
         sensor.last_at = now - timedelta(milliseconds=reading.age_ms)
+        if sensor.enabled:
+            records.store_reading(session, sensor, reading.value, sensor.last_at, source)
 
     rooms = {r.id: r for r in session.scalars(select(Room).where(Room.device_id == device.id))}
     for light in body.lights:
         room = rooms.get(light.room_id)
         if room is None:
             continue
+        if room.light_on is None or room.light_on != light.on:
+            records.add_event(
+                session,
+                "light",
+                ts=now,
+                room_id=room.id,
+                payload={"on": light.on, "reason": light.reason},
+                source=source,
+            )
         room.light_on = light.on
         room.light_reason = light.reason
         room.light_at = now
+
+    for event in body.events:
+        records.add_event(session, "dev_" + event.type, ts=now - timedelta(milliseconds=event.age_ms), source=source)
 
     stmt = pg_insert(Setting).values(key="device_source", value=source)
     session.execute(stmt.on_conflict_do_update(index_elements=[Setting.key], set_={"value": stmt.excluded.value}))
@@ -169,8 +183,9 @@ def _room_for_update(session, room_id):
     return room
 
 
-def set_room_mode(session, room_id, mode):
-    """Change a room's mode. Returns the new config version, or None when nothing changed."""
+def set_room_mode(session, room_id, mode, user_id=None):
+    """Change a room's mode. Returns the new config version, or None when nothing changed.
+    The change and its event commit together."""
     if mode not in ("auto", "manual"):
         raise ValueError("Modo no válido: debe ser Auto o Manual")
     room = _room_for_update(session, room_id)
@@ -178,12 +193,13 @@ def set_room_mode(session, room_id, mode):
         session.rollback()
         return None
     room.mode = mode
+    records.add_event(session, "mode", room_id=room_id, user_id=user_id, payload={"mode": mode}, source="app")
     version = bump_config_version(session)
     session.commit()
     return version
 
 
-def set_manual_on(session, room_id, on):
+def set_manual_on(session, room_id, on, user_id=None):
     """Turn a Manual room's light on or off. Returns the new version, or None when unchanged."""
     room = _room_for_update(session, room_id)
     if room.mode != "manual":
@@ -194,6 +210,9 @@ def set_manual_on(session, room_id, on):
         session.rollback()
         return None
     room.manual_on = on
+    records.add_event(
+        session, "config", room_id=room_id, user_id=user_id, payload={"what": "manual", "on": on}, source="app"
+    )
     version = bump_config_version(session)
     session.commit()
     return version
@@ -225,7 +244,7 @@ def _sensor_of_room(session, sensor_id, room_id):
     return sensor
 
 
-def update_rule(session, room_id, rule_id, sensor_id, op, threshold, hysteresis):
+def update_rule(session, room_id, rule_id, sensor_id, op, threshold, hysteresis, user_id=None):
     """Edit one condition of a room. Threshold and hysteresis arrive as form text.
 
     Returns the new config version, or None when nothing changed. Nothing is written (and
@@ -248,6 +267,22 @@ def update_rule(session, room_id, rule_id, sensor_id, op, threshold, hysteresis)
             session.rollback()
             return None
         rule.sensor_id, rule.op, rule.threshold, rule.hysteresis = sensor.id, op, threshold, hysteresis
+        records.add_event(
+            session,
+            "config",
+            room_id=room_id,
+            sensor_id=sensor.id,
+            user_id=user_id,
+            payload={
+                "what": "rule",
+                "rule_id": rule_id,
+                "sensor_id": sensor.id,
+                "op": op,
+                "threshold": threshold,
+                "hysteresis": hysteresis,
+            },
+            source="app",
+        )
         version = bump_config_version(session)
         session.commit()
     except Exception:
