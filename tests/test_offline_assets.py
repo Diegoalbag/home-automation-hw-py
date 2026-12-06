@@ -72,7 +72,7 @@ def sha256(path):
 
 
 def rendered_pages(client):
-    """login and register anonymously, then the dashboard, the alert list, the sensor editor and the settings after registering."""
+    """login and register anonymously, then every logged-in page (house, alerts, sensors, settings, history, charts, report)."""
     pages = {"/login": client.get("/login").text, "/register": client.get("/register").text}
     r = client.post("/register", data={"username": "ana", "password": "contraseña-larga", "password2": "contraseña-larga"})
     assert r.status_code == 303
@@ -81,6 +81,8 @@ def rendered_pages(client):
     pages["/sensores"] = client.get("/sensores").text
     pages["/ajustes"] = client.get("/ajustes").text
     pages["/historial"] = client.get("/historial").text
+    pages["/graficas"] = client.get("/graficas").text
+    pages["/reporte"] = client.get("/reporte").text
     return pages
 
 
@@ -103,7 +105,7 @@ def test_every_reference_is_local_and_answers_200(client):
 
 
 def test_authored_files_hold_no_external_url():
-    files = sorted(TEMPLATES.glob("*.html")) + [STATIC / "app.css", STATIC / "dashboard.js"]
+    files = sorted(TEMPLATES.glob("*.html")) + [STATIC / "app.css", STATIC / "dashboard.js", STATIC / "charts.js"]
     assert len(files) >= 7
     for f in files:
         text = f.read_text(encoding="utf-8")
@@ -144,9 +146,10 @@ def test_each_library_is_referenced_once_across_all_templates():
     for f in sorted(TEMPLATES.glob("*.html")):
         refs += re.findall(r"""(?:href|src)\s*=\s*["'](/static/[^"']+)["']""", f.read_text(encoding="utf-8"))
     vendor_refs = [r for r in refs if r.startswith("/static/vendor/")]
-    assert sorted(vendor_refs) == sorted([PICO, HTMX])  # exactly once each; Chart.js waits for Phase 3
-    assert CHART not in refs
-    assert sorted(set(refs) - set(vendor_refs)) == ["/static/app.css", "/static/dashboard.js"]
+    assert sorted(vendor_refs) == sorted([PICO, HTMX, CHART])  # exactly once each
+    charts_users = [f.name for f in sorted(TEMPLATES.glob("*.html")) if CHART in f.read_text(encoding="utf-8")]
+    assert charts_users == ["charts.html"]  # Chart.js is loaded by the charts page only
+    assert sorted(set(refs) - set(vendor_refs)) == ["/static/app.css", "/static/charts.js", "/static/dashboard.js"]
 
 
 def test_pages_are_spanish(client):
@@ -170,8 +173,8 @@ def test_layout_has_projector_and_phone_rules():
 def test_parallel_asset_requests(backend_server):
     host, port = backend_server
     entries = manifest()
-    paths = ["/static/vendor/" + n for n in entries] + ["/static/app.css", "/static/dashboard.js"]
-    jobs = paths * 4  # 20 requests, 10 at a time
+    paths = ["/static/vendor/" + n for n in entries] + ["/static/app.css", "/static/dashboard.js", "/static/charts.js"]
+    jobs = paths * 4  # 24 requests, 10 at a time
 
     def fetch(path):
         conn = http.client.HTTPConnection(host, port, timeout=10)
@@ -184,7 +187,7 @@ def test_parallel_asset_requests(backend_server):
 
     with ThreadPoolExecutor(max_workers=10) as pool:
         results = list(pool.map(fetch, jobs))
-    assert len(results) == 20
+    assert len(results) == 24
     for path, status, body in results:
         assert status == 200 and body, path
         name = path.rsplit("/", 1)[1]
