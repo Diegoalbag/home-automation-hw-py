@@ -1,0 +1,110 @@
+%% Generado por tools/design_artifacts.py desde backend/app/models.py (Base.metadata). No editar a mano.
+erDiagram
+    alerts {
+        int id PK
+        timestamptz ts
+        text type
+        text severity
+        int room_id FK
+        int sensor_id FK
+        text message
+        float value
+        text status
+        int acknowledged_by FK
+        timestamptz acknowledged_at
+        timestamptz resolved_at
+        text source
+    }
+    devices {
+        int id PK
+        text name
+        text token_hash
+        timestamptz last_seen_at
+        bool online
+        int applied_version
+    }
+    events {
+        int id PK
+        timestamptz ts
+        text type
+        int room_id FK
+        int sensor_id FK
+        int user_id FK
+        text payload_json
+        text source
+    }
+    readings {
+        int id PK
+        int sensor_id FK
+        float value
+        timestamptz ts
+        text source
+    }
+    rooms {
+        int id PK
+        text name
+        int device_id FK
+        int light_pin
+        bool light_active_high
+        text mode
+        bool manual_on
+        bool default_on
+        float hold_s
+        float min_on_s
+        float min_off_s
+        bool light_on
+        text light_reason
+        timestamptz light_at
+    }
+    rules {
+        int id PK
+        int room_id FK
+        int sensor_id FK
+        text role
+        text op
+        float threshold
+        float hysteresis
+        int position
+        bool enabled
+    }
+    sensors {
+        int id PK
+        int room_id FK
+        int device_id FK
+        text name
+        text driver
+        int pin
+        text params_json
+        text unit
+        int poll_ms
+        float deadband
+        bool enabled
+        float valid_min
+        float valid_max
+        float last_value
+        timestamptz last_at
+    }
+    settings {
+        text key PK
+        text value
+    }
+    users {
+        int id PK
+        text username
+        text email
+        text password_hash
+        text role
+        timestamptz created_at
+    }
+    devices ||--o{ rooms : "device_id"
+    devices ||--o{ sensors : "device_id"
+    rooms |o--o{ alerts : "room_id"
+    rooms |o--o{ events : "room_id"
+    rooms ||--o{ rules : "room_id"
+    rooms |o--o{ sensors : "room_id"
+    sensors |o--o{ alerts : "sensor_id"
+    sensors |o--o{ events : "sensor_id"
+    sensors ||--o{ readings : "sensor_id"
+    sensors ||--o{ rules : "sensor_id"
+    users |o--o{ alerts : "acknowledged_by"
+    users |o--o{ events : "user_id"

@@ -1,0 +1,22 @@
+%% Escrito a mano: flujo del sistema con los nombres reales del código.
+flowchart LR
+    subgraph maqueta["Maqueta: ESP8266 con MicroPython"]
+        sensores["Sensores: LDR, PIR HC-SR501, HC-SR04"] --> app["firmware/app.py con shared/engine.py"]
+        app --> luz["Luz de la Sala"]
+        cfgstore["firmware/cfgstore.py: configuración guardada en la placa"] --> app
+    end
+    subgraph portatil["Portátil: FastAPI y PostgreSQL 18"]
+        sync["POST /api/device/sync"] --> record["control.record_sync"]
+        record --> bd[("PostgreSQL: readings, events, alerts")]
+        watchdog["alerts.watchdog: dispositivo sin señal"] --> bd
+        bd --> stream["GET /api/stream (SSE)"]
+        bd --> paginas["/alertas, /historial, /graficas, /reporte"]
+        version["config_version"] --> sync
+    end
+    app -- "cada sync_ms: lecturas y estado de la luz" --> sync
+    sync -- "respuesta con la configuración nueva si cambió config_version" --> cfgstore
+    stream --> navegador["Navegador del usuario"]
+    paginas --> navegador
+    usuario["Usuario con sesión"] -- "POST /rooms/{id}/mode, /rooms/{id}/manual, /rooms/{id}/rules/{id}, /sensores/{id}, /ajustes" --> version
+    usuario --> navegador
+    demo["python -m backend.app.demo_history"] -- "filas con origen demo" --> bd
