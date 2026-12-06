@@ -284,7 +284,7 @@ def test_api_state_includes_the_spanish_texts(logged_client):
 # ------------------------------------------------------------------ AUTH-04 over the final route set
 
 # GET routes that only read; every other swept route must be POST.
-READ_ROUTES = {"/", "/api/state", "/api/stream", "/alertas", "/api/actividad"}
+READ_ROUTES = {"/", "/api/state", "/api/stream", "/alertas", "/api/actividad", "/sensores"}
 
 
 def _swept_routes():

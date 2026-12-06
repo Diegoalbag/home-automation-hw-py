@@ -72,6 +72,16 @@ td.value { font-size: 1.5rem; font-weight: 700; }
 .tag-sim { color: var(--muted); font-style: italic; }
 .pager a { margin-right: 1rem; }
 
+/* Sensor editor: the live value sits next to the form on the projector, above it on the phone. */
+.sensor-card { display: block; }
+.sensor-live h2 { margin-bottom: 0.25rem; }
+.sensor-now { margin: 0; }
+.sensor-now .value { font-size: 2.2rem; }
+.sensor-hw { color: var(--muted); }
+.saved { color: var(--ok); font-weight: 700; border-left: 4px solid var(--ok); padding-left: 0.6rem; }
+.sensor-form label.check { display: flex; align-items: center; gap: 0.5rem; }
+.sensor-form label.check input { width: auto; margin: 0; }
+
 .dashboard { display: block; }
 .status h2 { margin-bottom: 0.5rem; }
 
@@ -82,6 +92,8 @@ td.value { font-size: 1.5rem; font-weight: 700; }
   main.container { max-width: 1180px; }
   .dashboard { display: grid; grid-template-columns: 17rem 1fr; gap: 1.5rem; align-items: start; }
   .light-state { font-size: 3.2rem; }
+  .sensor-card { display: grid; grid-template-columns: 15rem 1fr; gap: 1.5rem; align-items: start; }
+  .sensor-now .value { font-size: 3.2rem; }
   td.value { font-size: 2rem; }
   .badge { font-size: 1.15rem; }
   .reason { font-size: 1.15rem; }

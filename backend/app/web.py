@@ -8,10 +8,11 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sse_starlette.sse import EventSourceResponse
+from sqlalchemy import select
 
 from . import alerts, control, records
 from .auth import LoginRequired, get_db, require_user, templates
-from .models import User
+from .models import Sensor, User
 from .reasons import OP_TEXT, fmt_num, reason_text
 
 log = logging.getLogger("uvicorn.error")
@@ -30,6 +31,7 @@ PUBLIC_PATHS = {"/login", "/register", "/ping", "/api/device/sync"}
 MSG_ROOM = "Habitación no encontrada"
 MSG_RULE = "Regla no encontrada"
 MSG_ON = "Valor no válido: usa Encender o Apagar"
+MSG_SENSOR = "Sensor no encontrado"
 
 
 def build_view(session, now=None):
@@ -286,3 +288,80 @@ def room_rule(
             session, room_id, rule_id, sensor_id, op, threshold, hysteresis, user_id=user.id
         ),
     )
+
+
+# ------------------------------------------------------------------ sensor editor (CTRL-04)
+
+def _num_text(value):
+    """A stored bound as input text: every digit, decimal comma, empty for no limit."""
+    return "" if value is None else fmt_num(value, precise=True)
+
+
+def _sensor_page(request, session, user, ok=None, errors=None, typed=None, page_error=None, status=200):
+    """The editor: one card per sensor with its live value and a form. `typed` holds the text the
+    user sent for the sensors whose save was refused, so the inputs keep it."""
+    view = build_view(session)
+    stored = {s.id: s for s in session.scalars(select(Sensor).order_by(Sensor.id))}
+    forms = {}
+    for s in view["sensors"]:
+        row = stored[s["id"]]
+        forms[s["id"]] = {
+            "name": row.name,
+            "room_id": "" if row.room_id is None else str(row.room_id),
+            "unit": row.unit or "",
+            "enabled": row.enabled,
+            "valid_min": _num_text(row.valid_min),
+            "valid_max": _num_text(row.valid_max),
+            "driver": row.driver,
+            "pin": row.pin,
+        }
+        forms[s["id"]].update((typed or {}).get(s["id"], {}))
+    ctx = {
+        "user": user,
+        "view": view,
+        "forms": forms,
+        "ok": ok,
+        "errors": errors or {},
+        "page_error": page_error,
+    }
+    return templates.TemplateResponse(request, "sensors.html", ctx, status_code=status)
+
+
+@router.get("/sensores", response_class=HTMLResponse)
+def sensor_page(request: Request, ok: str = "", user=Depends(require_user), session=Depends(get_db)):
+    return _sensor_page(request, session, user, ok=ok)
+
+
+@router.post("/sensores/{sensor_id}")
+def sensor_save(
+    request: Request,
+    sensor_id: int,
+    name: str = Form(""),
+    room_id: str = Form(""),
+    unit: str = Form(""),
+    valid_min: str = Form(""),
+    valid_max: str = Form(""),
+    enabled: str = Form(""),
+    user=Depends(require_user),
+    session=Depends(get_db),
+):
+    is_on = enabled in ("1", "on")
+    try:
+        control.update_sensor(
+            session, sensor_id, name, room_id, unit, is_on, valid_min, valid_max, user_id=user.id
+        )
+    except control.SensorNotFound:
+        return _sensor_page(request, session, user, page_error=MSG_SENSOR, status=404)
+    except ValueError as e:
+        typed = {
+            sensor_id: {
+                "name": name,
+                "room_id": room_id,
+                "unit": unit,
+                "enabled": is_on,
+                "valid_min": valid_min,
+                "valid_max": valid_max,
+            }
+        }
+        return _sensor_page(request, session, user, errors={sensor_id: str(e)}, typed=typed, status=400)
+    return RedirectResponse("/sensores?ok=%d" % sensor_id, status_code=303)

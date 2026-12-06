@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Sensores · Casa Domótica{% endblock %}
+{% block content %}
+<h1>Sensores</h1>
+<p>Cambia el nombre, la habitación, la unidad, si el sensor está activo y el rango de valores válidos. Un valor fuera de ese rango abre una alerta.</p>
+{% if page_error %}<p class="error" role="alert">{{ page_error }}</p>{% endif %}
+<div class="sensor-list">
+{% for s in view.sensors %}
+  {% set f = forms[s.id] %}
+  <article id="sensor-{{ s.id }}" class="card sensor-card">
+    <div class="sensor-live">
+      <h2>{{ s.name }}</h2>
+      <p class="sensor-now"><strong id="sensor-{{ s.id }}-value" class="value">{{ s.value_text }}</strong></p>
+      <p class="sensor-hw">Controlador: {{ f.driver }} · Pin: {{ f.pin if f.pin is not none else "—" }}</p>
+    </div>
+    <div class="sensor-edit">
+      {% if errors.get(s.id) %}<p class="error" role="alert">{{ errors.get(s.id) }}</p>{% endif %}
+      {% if ok == s.id | string %}<p class="saved" role="status">Cambios guardados</p>{% endif %}
+      <form method="post" action="/sensores/{{ s.id }}" class="sensor-form" novalidate>
+        <label for="sensor-{{ s.id }}-name">Nombre</label>
+        <input id="sensor-{{ s.id }}-name" name="name" type="text" value="{{ f.name }}">
+        <label for="sensor-{{ s.id }}-room">Habitación</label>
+        <select id="sensor-{{ s.id }}-room" name="room_id">
+          <option value="">Sin habitación</option>
+          {% for r in view.rooms %}<option value="{{ r.id }}"{% if f.room_id == r.id | string %} selected{% endif %}>{{ r.name }}</option>{% endfor %}
+        </select>
+        <label for="sensor-{{ s.id }}-unit">Unidad</label>
+        <input id="sensor-{{ s.id }}-unit" name="unit" type="text" value="{{ f.unit }}">
+        <label for="sensor-{{ s.id }}-enabled" class="check">
+          <input id="sensor-{{ s.id }}-enabled" name="enabled" type="checkbox" value="1"{% if f.enabled %} checked{% endif %}>
+          Activo
+        </label>
+        <label for="sensor-{{ s.id }}-min">Mínimo válido</label>
+        <input id="sensor-{{ s.id }}-min" name="valid_min" type="text" inputmode="decimal" value="{{ f.valid_min }}">
+        <label for="sensor-{{ s.id }}-max">Máximo válido</label>
+        <input id="sensor-{{ s.id }}-max" name="valid_max" type="text" inputmode="decimal" value="{{ f.valid_max }}">
+        <button type="submit">Guardar</button>
+      </form>
+    </div>
+  </article>
+{% endfor %}
+</div>
+<script src="/static/dashboard.js" defer></script>
+{% endblock %}

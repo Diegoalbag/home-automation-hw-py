@@ -7,7 +7,9 @@ configuration bump settings.config_version in the same transaction (CTRL-01).
 import hashlib
 import json
 import math
+import re
 import secrets
+import unicodedata
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select, text
@@ -30,6 +32,15 @@ class RoomNotFound(LookupError):
 
 class RuleNotFound(LookupError):
     pass
+
+
+class SensorNotFound(LookupError):
+    pass
+
+
+# Longest sensor name and unit, counted in Unicode code points after trimming and NFC.
+NAME_MAX = 40
+UNIT_MAX = 12
 
 
 def token_matches(given, token_hash):
@@ -291,6 +302,112 @@ def update_rule(session, room_id, rule_id, sensor_id, op, threshold, hysteresis,
         session.rollback()
         raise
     return version
+
+
+def _clean_text(text, subject, max_len, required):
+    """Trim, NFC-normalize and check one text field; returns the text, or None when an optional
+    field is empty. `subject` is the Spanish noun phrase of the message ('El nombre', 'La unidad').
+    Length counts code points; any control character (category Cc, such as a newline) is refused."""
+    value = unicodedata.normalize("NFC", (text or "").strip())
+    if not value:
+        if required:
+            raise ValueError("%s no puede estar vacío" % subject)
+        return None
+    if any(unicodedata.category(ch) == "Cc" for ch in value):
+        raise ValueError("%s contiene caracteres no válidos" % subject)
+    if len(value) > max_len:
+        raise ValueError("%s no puede tener más de %d caracteres" % (subject, max_len))
+    return value
+
+
+_ROOM_ID_RE = re.compile(r"[0-9]{1,9}")
+
+
+def _room_choice(session, text):
+    """'' is no room; otherwise the id of an existing room, else 'Habitación no válida'."""
+    text = (text or "").strip()
+    if not text:
+        return None
+    if _ROOM_ID_RE.fullmatch(text) is None or session.get(Room, int(text)) is None:
+        raise ValueError("Habitación no válida")
+    return int(text)
+
+
+def _optional_bound(text, subject):
+    """An empty bound means no limit on that side; otherwise a finite number (comma or point)."""
+    if not (text or "").strip():
+        return None
+    return parse_number(text, subject)
+
+
+def update_sensor(session, sensor_id, name, room_id, unit, enabled, valid_min, valid_max, user_id=None, now=None):
+    """Edit what the user may change about a sensor: name, room, unit, enabled and the valid range.
+
+    Everything but `enabled` arrives as form text. Hardware columns (pin, driver, params_json,
+    poll_ms, deadband) are never written. Returns (changed, version): changed is False when the
+    stored values already match; version is the new config version when the device document
+    changed (name, room or unit), else None. Nothing is written when any field is refused."""
+    sensor = session.scalar(
+        select(Sensor).where(Sensor.id == sensor_id).with_for_update().execution_options(populate_existing=True)
+    )
+    if sensor is None:
+        session.rollback()
+        raise SensorNotFound(sensor_id)
+    try:
+        # the first failing check wins, in this fixed order
+        new_name = _clean_text(name, "El nombre", NAME_MAX, True)
+        new_room = _room_choice(session, room_id)
+        new_unit = _clean_text(unit, "La unidad", UNIT_MAX, False)
+        new_min = _optional_bound(valid_min, "El mínimo válido")
+        new_max = _optional_bound(valid_max, "El máximo válido")
+        if new_min is not None and new_max is not None and new_min > new_max:
+            raise ValueError("El mínimo válido no puede ser mayor que el máximo")
+        for rule in session.scalars(select(Rule).where(Rule.sensor_id == sensor.id)):
+            if rule.room_id != new_room:
+                room = session.get(Room, rule.room_id)
+                raise ValueError(
+                    "El sensor se usa en una regla de %s: cambia la regla antes de moverlo" % room.name
+                )
+        new_enabled = bool(enabled)
+        wanted = {
+            "name": new_name,
+            "room_id": new_room,
+            "unit": new_unit,
+            "enabled": new_enabled,
+            "valid_min": new_min,
+            "valid_max": new_max,
+        }
+        changed = [k for k, v in wanted.items() if getattr(sensor, k) != v]
+        if not changed:
+            session.rollback()
+            return False, None
+        old_room = sensor.room_id
+        for key in changed:
+            setattr(sensor, key, wanted[key])
+        now = now or datetime.now(timezone.utc)
+        records.add_event(
+            session,
+            "config",
+            room_id=sensor.room_id,
+            sensor_id=sensor.id,
+            user_id=user_id,
+            payload={"what": "sensor", "sensor_id": sensor.id, "fields": changed},
+            source="app",
+        )
+        version = bump_config_version(session) if {"name", "room_id", "unit"} & set(changed) else None
+        if "room_id" in changed or not new_enabled:
+            # alerts carry the room they were opened under: close them under the old room too
+            for room in {old_room, sensor.room_id}:
+                alerts.resolve_alerts(session, "sensor_stale", now, room_id=room, sensor_id=sensor.id)
+                alerts.resolve_alerts(session, "out_of_range", now, room_id=room, sensor_id=sensor.id)
+        if new_enabled:
+            source = "sim" if records.get_setting(session, "device_source") == "sim" else "board"
+            alerts.check_range(session, sensor, sensor.last_value, now, source)
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    return True, version
 
 
 def _age_s(now, then):
