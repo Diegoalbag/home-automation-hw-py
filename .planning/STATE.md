@@ -5,10 +5,10 @@ current_phase: 3
 current_phase_name: Alerts, History and Reports
 status: executing
 stopped_at: 01-05 complete; next 01-06 breadboard
-last_updated: "2026-12-08T19:41:20.527Z"
+last_updated: "2026-12-08T22:00:43.451Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 3 execution started
-state_head: 3da55a9657d0b915f706b4ca1c817b13e4fdaeda
+state_head: b42a865421f5ed994c8bc654633a8f7cd49acd99
 progress:
   total_phases: 4
   completed_phases: 0
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-09)
 Phase: 3 (Alerts, History and Reports) — EXECUTING
 Plan: 3 of 3
 Status: Ready to execute
-Last activity: 2026-12-08 - Completed quick task 261208-lok: Sala light hold 10 s
+Last activity: 2026-12-08 - Completed quick task 261208-oum: Día / Noche label
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -105,6 +105,7 @@ None yet.
 | 261208-goq | IR obstacle module replaces the missing HC-SR04 (sensor 3 Obstáculo on D5) | 2026-12-08 | 910b278 | [261208-goq-ir-obstacle-sensor](./quick/261208-goq-ir-obstacle-sensor/) |
 | 261208-jvs | Remove the IR obstacle sensor (faulty module); Sala = LDR + PIR, rule oscuro Y movimiento | 2026-12-08 | f974938 | [261208-jvs-remove-ir-obstacle-sensor](./quick/261208-jvs-remove-ir-obstacle-sensor/) |
 | 261208-lok | Sala light hold 25 s -> 10 s (light on only while there is movement), DEC-13 | 2026-12-08 | 3da55a9 | [261208-lok-shorten-light-hold-to-10-s](./quick/261208-lok-shorten-light-hold-to-10-s/) |
+| 261208-oum | Día / Noche label for the Luminosidad sensor (dashboard + sensors page, live via SSE) | 2026-12-08 | b42a865 | [261208-oum-dia-noche-label](./quick/261208-oum-dia-noche-label/) |
 
 ## Deferred Items
 
