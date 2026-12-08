@@ -5,10 +5,10 @@ current_phase: 3
 current_phase_name: Alerts, History and Reports
 status: executing
 stopped_at: 01-05 complete; next 01-06 breadboard
-last_updated: "2026-12-08T18:43:35.885Z"
-last_activity: 2026-12-06
+last_updated: "2026-12-08T19:41:20.527Z"
+last_activity: 2026-12-08
 last_activity_desc: Phase 3 execution started
-state_head: f9749385853a25eaad5dfa3a571d41795c7983bc
+state_head: 3da55a9657d0b915f706b4ca1c817b13e4fdaeda
 progress:
   total_phases: 4
   completed_phases: 0
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-09)
 Phase: 3 (Alerts, History and Reports) — EXECUTING
 Plan: 3 of 3
 Status: Ready to execute
-Last activity: 2026-12-08 - Completed quick task 261208-jvs: remove IR obstacle sensor
+Last activity: 2026-12-08 - Completed quick task 261208-lok: Sala light hold 10 s
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -104,6 +104,7 @@ None yet.
 | 261116-l52 | Borrador inicial de la documentación formal (16 secciones, .md + .docx) | 2026-11-16 | (sin commit) | [261116-l52-borrador-inicial-de-la-documentacion-for](./quick/261116-l52-borrador-inicial-de-la-documentacion-for/) |
 | 261208-goq | IR obstacle module replaces the missing HC-SR04 (sensor 3 Obstáculo on D5) | 2026-12-08 | 910b278 | [261208-goq-ir-obstacle-sensor](./quick/261208-goq-ir-obstacle-sensor/) |
 | 261208-jvs | Remove the IR obstacle sensor (faulty module); Sala = LDR + PIR, rule oscuro Y movimiento | 2026-12-08 | f974938 | [261208-jvs-remove-ir-obstacle-sensor](./quick/261208-jvs-remove-ir-obstacle-sensor/) |
+| 261208-lok | Sala light hold 25 s -> 10 s (light on only while there is movement), DEC-13 | 2026-12-08 | 3da55a9 | [261208-lok-shorten-light-hold-to-10-s](./quick/261208-lok-shorten-light-hold-to-10-s/) |
 
 ## Deferred Items
 
