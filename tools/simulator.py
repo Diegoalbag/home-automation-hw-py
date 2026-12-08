@@ -45,11 +45,13 @@ def sim_values(cfg, t_s, period_s):
     """Deterministic readings derived from the config, so calibration never breaks them.
 
     adc: triangle wave between 0.5x and 1.5x the threshold of the first require condition.
-    digital: 1.0 during the first quarter of each period, else 0.0.
+    digital: the k-th digital sensor by id (k = 0, 1, ...) is 1.0 during quarter (k mod 4) of each
+      period, else 0.0: the PIR takes quarter 0 and the IR obstacle module quarter 1.
     hcsr04: the trigger threshold minus 2 during the second quarter, else params.max_cm.
     """
     phase = (t_s / period_s) % 1.0
     values = {}
+    digital_ids = sorted(s["id"] for s in cfg["sensors"] if s["driver"] == "digital")
     for s in cfg["sensors"]:
         driver = s["driver"]
         if driver == "adc":
@@ -58,7 +60,8 @@ def sim_values(cfg, t_s, period_s):
             tri = 1.0 - abs(2.0 * phase - 1.0)
             values[s["id"]] = thr * (0.5 + tri)
         elif driver == "digital":
-            values[s["id"]] = 1.0 if phase < 0.25 else 0.0
+            quarter = digital_ids.index(s["id"]) % 4
+            values[s["id"]] = 1.0 if quarter * 0.25 <= phase < (quarter + 1) * 0.25 else 0.0
         elif driver == "hcsr04":
             max_cm = s.get("params", {}).get("max_cm", 200)
             thr = _first_threshold(cfg, s["id"], "trigger")

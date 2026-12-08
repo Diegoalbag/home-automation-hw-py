@@ -147,7 +147,10 @@ def test_seed_sala(seeded, config):
     assert room.name == "Sala"
     assert room.light_pin == config["rooms"][0]["light"]["pin"]
     drivers = {x.driver for x in s.scalars(select(Sensor))}
-    assert drivers == {"adc", "digital", "hcsr04"}
+    assert drivers == {"adc", "digital"}
+    obstacle = s.get(Sensor, 3)
+    assert obstacle.driver == "digital" and obstacle.pin == 14
+    assert json.loads(obstacle.params_json)["invert"] is True
     rules = s.scalars(select(Rule).order_by(Rule.role, Rule.position)).all()
     assert [(r.role, r.position) for r in rules] == [("require", 0), ("trigger", 0), ("trigger", 1)]
     settings = {x.key: x.value for x in s.scalars(select(Setting))}

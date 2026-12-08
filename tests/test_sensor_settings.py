@@ -25,20 +25,20 @@ SIMULATOR = ROOT / "tools" / "simulator.py"
 SYNC_S = 1.0
 HARNESS_SLACK_S = 1.5
 
-DISTANCIA = {"name": "Distancia", "room_id": "1", "unit": "cm", "enabled": "1", "valid_min": "0", "valid_max": "200"}
+LUMINOSIDAD = {"name": "Luminosidad", "room_id": "1", "unit": "raw", "enabled": "1", "valid_min": "0", "valid_max": "65535"}
 
 
 def _form(**over):
-    data = dict(DISTANCIA)
+    data = dict(LUMINOSIDAD)
     data.update(over)
     return {k: v for k, v in data.items() if v is not None}
 
 
-def _save(client, sensor_id=3, **over):
+def _save(client, sensor_id=1, **over):
     return client.post("/sensores/%d" % sensor_id, data=_form(**over))
 
 
-def _sensor(session, sensor_id=3):
+def _sensor(session, sensor_id=1):
     session.rollback()
     session.expire_all()
     return session.get(Sensor, sensor_id)
@@ -62,7 +62,7 @@ def _config_events(session):
     return list(session.scalars(select(Event).where(Event.type == "config").order_by(Event.id)))
 
 
-def _active(session, type, sensor_id=3):
+def _active(session, type, sensor_id=1):
     session.rollback()
     return list(
         session.scalars(
@@ -71,7 +71,7 @@ def _active(session, type, sensor_id=3):
     )
 
 
-def _set_value(session, value, sensor_id=3):
+def _set_value(session, value, sensor_id=1):
     session.rollback()
     session.get(Sensor, sensor_id).last_value = value
     session.commit()
@@ -85,7 +85,7 @@ def _add_room(session, name="Cocina"):
     return room.id
 
 
-def _free_sensor(session, sensor_id=3):
+def _free_sensor(session, sensor_id=1):
     """Detach the sensor from every rule so it can move to another room."""
     session.rollback()
     for rule in session.scalars(select(Rule).where(Rule.sensor_id == sensor_id)):
@@ -102,27 +102,27 @@ def _error(response):
 # ------------------------------------------------------------------ tracer behaviors
 
 def test_valid_save_redirects_and_the_range_drives_the_out_of_range_alert(logged_client, db_session):
-    _set_value(db_session, 200)
-    r = _save(logged_client, valid_min="0", valid_max="100")
-    assert r.status_code == 303 and r.headers["location"] == "/sensores?ok=3"
+    _set_value(db_session, 30000)
+    r = _save(logged_client, valid_min="0", valid_max="20000")
+    assert r.status_code == 303 and r.headers["location"] == "/sensores?ok=1"
     alerts = _active(db_session, "out_of_range")
     assert len(alerts) == 1 and "fuera de rango" in alerts[0].message
-    assert _save(logged_client, valid_max="250").status_code == 303
+    assert _save(logged_client, valid_max="40000").status_code == 303
     assert _active(db_session, "out_of_range") == []
 
 
 def test_a_rename_bumps_the_version_and_reaches_the_device_document(logged_client, db_session):
     before = _version(db_session)
-    assert _save(logged_client, name="Distancia frontal").status_code == 303
+    assert _save(logged_client, name="Luminosidad sala").status_code == 303
     assert _version(db_session) == before + 1
     body = {"device_id": "casa-sala", "config_version": before}
     r = logged_client.post("/api/device/sync", json=body, headers={"X-Device-Token": TEST_TOKEN})
     assert r.status_code == 200
     assert r.json()["config_version"] == before + 1
     names = {s["id"]: s["name"] for s in r.json()["config"]["sensors"]}
-    assert names[3] == "Distancia frontal"
+    assert names[1] == "Luminosidad sala"
     events = _config_events(db_session)
-    assert len(events) == 1 and events[0].sensor_id == 3 and events[0].user_id is not None
+    assert len(events) == 1 and events[0].sensor_id == 1 and events[0].user_id is not None
     assert '"what": "sensor"' in events[0].payload_json
 
 
@@ -144,7 +144,7 @@ def test_name_length_boundary(logged_client, db_session, name, ok):
         assert r.status_code == 303 and _sensor(db_session).name == name
     else:
         assert r.status_code == 400 and _error(r) == "El nombre no puede tener más de 40 caracteres"
-        assert _sensor(db_session).name == "Distancia"
+        assert _sensor(db_session).name == "Luminosidad"
 
 
 @pytest.mark.parametrize("unit, ok", [("u" * 12, True), ("u" * 13, False)])
@@ -154,13 +154,13 @@ def test_unit_length_boundary(logged_client, db_session, unit, ok):
         assert r.status_code == 303 and _sensor(db_session).unit == unit
     else:
         assert r.status_code == 400 and _error(r) == "La unidad no puede tener más de 12 caracteres"
-        assert _sensor(db_session).unit == "cm"
+        assert _sensor(db_session).unit == "raw"
 
 
 def test_minimum_above_maximum_even_by_a_thousandth_is_refused_and_equal_is_accepted(logged_client, db_session):
     r = _save(logged_client, valid_min="10.001", valid_max="10")
     assert r.status_code == 400 and _error(r) == "El mínimo válido no puede ser mayor que el máximo"
-    assert _sensor(db_session).valid_max == 200
+    assert _sensor(db_session).valid_max == 65535
     assert _save(logged_client, valid_min="10", valid_max="10").status_code == 303
     row = _sensor(db_session)
     assert (row.valid_min, row.valid_max) == (10, 10)
@@ -178,7 +178,7 @@ def test_saving_the_stored_values_is_a_noop(logged_client, db_session):
 def test_an_empty_name_is_refused(logged_client, db_session, name):
     r = _save(logged_client, name=name)
     assert r.status_code == 400 and _error(r) == "El nombre no puede estar vacío"
-    assert _sensor(db_session).name == "Distancia"
+    assert _sensor(db_session).name == "Luminosidad"
 
 
 def test_empty_unit_and_empty_bounds_are_stored_as_null_and_unchecked_means_disabled(logged_client, db_session):
@@ -240,7 +240,7 @@ def test_a_forty_character_name_in_nfd_counts_by_its_nfc_length(logged_client, d
 def test_control_characters_are_refused(logged_client, db_session, field, message, bad):
     r = _save(logged_client, **{field: bad})
     assert r.status_code == 400 and _error(r) == message
-    assert _sensor(db_session).name == "Distancia"
+    assert _sensor(db_session).name == "Luminosidad"
 
 
 def test_names_are_rendered_escaped(logged_client, db_session):
@@ -276,7 +276,7 @@ def test_the_first_failing_check_wins_in_the_fixed_order(logged_client, db_sessi
 def test_bounds_refuse_non_numbers(logged_client, db_session, bad):
     assert _error(_save(logged_client, valid_min=bad)) == "El mínimo válido debe ser un número"
     assert _error(_save(logged_client, valid_max=bad)) == "El máximo válido debe ser un número"
-    assert _sensor(db_session).valid_max == 200
+    assert _sensor(db_session).valid_max == 65535
 
 
 def test_decimal_comma_survives_a_save_and_is_shown_back_in_full(logged_client, db_session):
@@ -291,7 +291,7 @@ def test_the_editor_never_writes_hardware_columns(logged_client, db_session):
     before = _sensor(db_session)
     hw = (before.pin, before.driver, before.params_json, before.poll_ms, before.deadband)
     data = _form(name="Otro nombre", pin="99", driver="x", deadband="7", poll_ms="1", params_json="{}")
-    assert logged_client.post("/sensores/3", data=data).status_code == 303
+    assert logged_client.post("/sensores/1", data=data).status_code == 303
     after = _sensor(db_session)
     assert (after.pin, after.driver, after.params_json, after.poll_ms, after.deadband) == hw
     assert after.name == "Otro nombre"
@@ -305,18 +305,18 @@ def test_the_update_function_has_no_hardware_parameters():
 
 
 def test_disabling_a_sensor_resolves_its_range_and_stale_alerts(logged_client, db_session):
-    _set_value(db_session, 200)
-    assert _save(logged_client, valid_max="100").status_code == 303
+    _set_value(db_session, 30000)
+    assert _save(logged_client, valid_max="20000").status_code == 303
     from backend.app import alerts
     from datetime import datetime, timezone
 
-    alerts.open_alert(db_session, "sensor_stale", "x", datetime.now(timezone.utc), room_id=1, sensor_id=3)
+    alerts.open_alert(db_session, "sensor_stale", "x", datetime.now(timezone.utc), room_id=1, sensor_id=1)
     db_session.commit()
     assert len(_active(db_session, "out_of_range")) == 1 and len(_active(db_session, "sensor_stale")) == 1
-    assert _save(logged_client, valid_max="100", enabled=None).status_code == 303
+    assert _save(logged_client, valid_max="20000", enabled=None).status_code == 303
     assert _active(db_session, "out_of_range") == [] and _active(db_session, "sensor_stale") == []
     # enabling again re-checks the last value at once
-    assert _save(logged_client, valid_max="100").status_code == 303
+    assert _save(logged_client, valid_max="20000").status_code == 303
     assert len(_active(db_session, "out_of_range")) == 1
 
 
@@ -324,19 +324,19 @@ def test_a_refusal_rerenders_what_was_typed_and_changes_nothing(logged_client, d
     before = _version(db_session)
     r = _save(logged_client, name="Mi nombre", unit="zz", valid_min="5", valid_max="x", enabled=None)
     assert r.status_code == 400 and 'role="alert"' in r.text
-    form = r.text[r.text.index('action="/sensores/3"') :]
+    form = r.text[r.text.index('action="/sensores/1"') :]
     form = form[: form.index("</form>")]
     assert 'value="Mi nombre"' in form and 'value="zz"' in form and 'value="5"' in form and 'value="x"' in form
     assert "checked" not in form
     assert _version(db_session) == before
-    assert _sensor(db_session).name == "Distancia" and _config_events(db_session) == []
+    assert _sensor(db_session).name == "Luminosidad" and _config_events(db_session) == []
     # the other sensors' cards keep their stored values
-    assert 'value="Luminosidad"' in r.text
+    assert 'value="Movimiento"' in r.text
 
 
 def test_sensor_routes_without_a_session_redirect_to_login(client):
     assert client.get("/sensores").status_code == 303
-    r = client.post("/sensores/3", data=_form())
+    r = client.post("/sensores/1", data=_form())
     assert r.status_code == 303 and r.headers["location"] == "/login"
 
 
@@ -530,14 +530,14 @@ def test_sensor_edits_reach_alerts_and_the_simulator(backend_server):
             return fn(s)
 
     try:
-        assert _poll(lambda: read(lambda s: s.get(Sensor, 3).last_value) == 200.0, 15), "the simulator never reported 200 cm"
+        assert _poll(lambda: read(lambda s: s.get(Sensor, 1).last_value) is not None, 15), "the simulator never reported sensor 1"
         base = read(control.get_config_version)
 
-        _post(opener, host, port, "/sensores/3", **_form(valid_max="100"))
+        _post(opener, host, port, "/sensores/1", **_form(valid_max="1000"))
         found = _poll(lambda: read(lambda s: _active(s, "out_of_range")), SYNC_S + HARNESS_SLACK_S)
         assert found, "no out_of_range alert within %.1f s" % (SYNC_S + HARNESS_SLACK_S)
 
-        _post(opener, host, port, "/sensores/3", **_form(valid_max="100", name="Distancia frontal"))
+        _post(opener, host, port, "/sensores/1", **_form(valid_max="1000", name="Luminosidad sala"))
         assert read(control.get_config_version) == base + 1
 
         def applied():
@@ -545,7 +545,7 @@ def test_sensor_edits_reach_alerts_and_the_simulator(backend_server):
 
         assert _poll(applied, SYNC_S + HARNESS_SLACK_S), "the simulator never applied the new version"
 
-        _post(opener, host, port, "/sensores/3", **_form(valid_max="250", name="Distancia frontal"))
+        _post(opener, host, port, "/sensores/1", **_form(valid_max="65535", name="Luminosidad sala"))
         assert read(lambda s: _active(s, "out_of_range")) == []
     finally:
         sim.kill()

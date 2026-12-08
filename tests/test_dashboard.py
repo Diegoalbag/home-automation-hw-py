@@ -155,7 +155,7 @@ def test_view_labels_the_simulator_and_formats_values(db_session):
     room = db_session.get(Room, 1)
     room.light_on, room.light_reason, room.light_at = True, "manual", now
     for s in db_session.scalars(select(Sensor)):
-        s.last_value = {1: 12000.0, 2: 1.0, 3: 12.5}[s.id]
+        s.last_value = {1: 12000.0, 2: 1.0, 3: 1.0}[s.id]
         s.last_at = now
     source = db_session.get(Setting, "device_source")
     if source is None:
@@ -168,7 +168,7 @@ def test_view_labels_the_simulator_and_formats_values(db_session):
     assert view["device"]["age_text"] == "última señal hace 2 s"
     assert view["rooms"][0]["light_text"] == "Encendida" and view["rooms"][0]["reason_text"] == "Manual desde la app"
     texts = {s["id"]: s["value_text"] for s in view["sensors"]}
-    assert texts == {1: "12000", 2: "1", 3: "12,5 cm"}
+    assert texts == {1: "12000", 2: "1", 3: "1"}
 
 
 def test_online_comes_from_last_seen_not_from_the_column(db_session):

@@ -27,7 +27,8 @@ load_dotenv(ROOT / ".env")
 
 DEVICE_NAME = "casa-sala"
 
-# Valid reading range by driver; None means "params.max_cm" (the ultrasonic sensor's own limit).
+# Valid reading range by driver: digital sensors (the PIR and the IR obstacle module) use 0..1; None
+# means "params.max_cm" (the ultrasonic hcsr04 sensor, still supported, has its own limit).
 VALID_RANGE_BY_DRIVER = {"adc": (0, 65535), "digital": (0, 1), "hcsr04": (0, None)}
 OFFLINE_TIMEOUT_S = "15"
 

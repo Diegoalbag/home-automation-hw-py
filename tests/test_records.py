@@ -101,7 +101,7 @@ def test_null_unknown_and_disabled_sensors_store_nothing_and_sim_is_marked(db_se
     db_session.commit()
     _sync(db_session, t0, readings=[_reading(1, None), _reading(999, 5.0), _reading(2, 1.0)])
     assert _rows(db_session) == []
-    _sync(db_session, t0 + timedelta(seconds=1), readings=[_reading(3, 80.0)], sim=True)
+    _sync(db_session, t0 + timedelta(seconds=1), readings=[_reading(3, 1.0)], sim=True)
     rows = _rows(db_session)
     assert [(r.sensor_id, r.source) for r in rows] == [(3, "sim")]
 
@@ -199,7 +199,7 @@ def test_activity_needs_a_session(client):
 
 
 def test_event_text_covers_every_type(db_session):
-    rooms, sensors, users = {1: "Sala"}, {3: "Distancia"}, {7: "ana"}
+    rooms, sensors, users = {1: "Sala"}, {3: "Obstáculo"}, {7: "ana"}
 
     def text(type, source="board", **kw):
         payload = kw.pop("payload", None)
@@ -212,7 +212,7 @@ def test_event_text_covers_every_type(db_session):
     assert text("config", room_id=1, user_id=7, payload={"what": "manual", "on": True}) == "Sala: encendido manual pedido (ana)"
     assert text("config", room_id=1, user_id=7, payload={"what": "manual", "on": False}) == "Sala: apagado manual pedido (ana)"
     assert text("config", room_id=1, user_id=7, payload={"what": "rule"}) == "Sala: regla editada (ana)"
-    assert text("config", sensor_id=3, user_id=7, payload={"what": "sensor"}) == "Sensor Distancia editado (ana)"
+    assert text("config", sensor_id=3, user_id=7, payload={"what": "sensor"}) == "Sensor Obstáculo editado (ana)"
     assert text("config", user_id=7, payload={"what": "settings"}) == "Ajustes globales cambiados (ana)"
     assert text("device_online", payload={"device": "casa-sala"}) == "Dispositivo casa-sala en línea"
     assert text("device_offline", payload={"device": "casa-sala"}) == "Dispositivo casa-sala desconectado"

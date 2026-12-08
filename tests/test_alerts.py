@@ -193,55 +193,56 @@ def _all(session, type=None):
 
 def test_out_of_range_opens_one_alert_and_an_in_range_value_resolves_it(db_session):
     t0 = datetime.now(timezone.utc)
-    _limits(db_session, 3, 0, 100)
-    _sync(db_session, t0, readings=[_reading(3, 100.0)])
+    _limits(db_session, 1, 0, 100)
+    _sync(db_session, t0, readings=[_reading(1, 100.0)])
     assert _all(db_session, "out_of_range") == []  # the bound itself is in range
-    _sync(db_session, t0 + timedelta(seconds=1), readings=[_reading(3, 100.001)])
+    _sync(db_session, t0 + timedelta(seconds=1), readings=[_reading(1, 100.001)])
     rows = _all(db_session, "out_of_range")
     assert len(rows) == 1
     a = rows[0]
-    assert a.value == 100.001 and a.sensor_id == 3 and a.status == "open" and a.severity == "warning"
-    assert "Distancia" in a.message and "fuera de rango" in a.message and "0 a 100" in a.message
-    _sync(db_session, t0 + timedelta(seconds=2), readings=[_reading(3, 50.0)])
+    assert a.value == 100.001 and a.sensor_id == 1 and a.status == "open" and a.severity == "warning"
+    assert "Luminosidad" in a.message and "raw" not in a.message and "fuera de rango" in a.message and "0 a 100" in a.message
+    _sync(db_session, t0 + timedelta(seconds=2), readings=[_reading(1, 50.0)])
     assert [r.status for r in _all(db_session, "out_of_range")] == ["resolved"]
 
 
 def test_equal_bounds_allow_only_that_exact_value(db_session):
     t0 = datetime.now(timezone.utc)
-    _limits(db_session, 3, 10, 10)
+    _limits(db_session, 1, 10, 10)
     statuses = []
     for i, value in enumerate([10.0, 9.999, 10.0, 10.001]):
-        _sync(db_session, t0 + timedelta(seconds=i), readings=[_reading(3, value)])
+        _sync(db_session, t0 + timedelta(seconds=i), readings=[_reading(1, value)])
         statuses.append([r.status for r in _all(db_session, "out_of_range")])
     assert statuses == [[], ["open"], ["resolved"], ["resolved", "open"]]
 
 
 def test_null_value_and_missing_bounds_never_alert_or_resolve(db_session):
     t0 = datetime.now(timezone.utc)
-    _limits(db_session, 3, None, 100)
-    _sync(db_session, t0, readings=[_reading(3, -1e9)])  # no lower limit
+    _limits(db_session, 1, None, 100)
+    _sync(db_session, t0, readings=[_reading(1, -1e9)])  # no lower limit
     assert _all(db_session, "out_of_range") == []
-    _sync(db_session, t0 + timedelta(seconds=1), readings=[_reading(3, 100.5)])
+    _sync(db_session, t0 + timedelta(seconds=1), readings=[_reading(1, 100.5)])
     assert [r.status for r in _all(db_session, "out_of_range")] == ["open"]
-    _sync(db_session, t0 + timedelta(seconds=2), readings=[_reading(3, None)])  # null changes nothing
+    _sync(db_session, t0 + timedelta(seconds=2), readings=[_reading(1, None)])  # null changes nothing
     assert [r.status for r in _all(db_session, "out_of_range")] == ["open"]
-    _limits(db_session, 3, None, None)
-    _sync(db_session, t0 + timedelta(seconds=3), readings=[_reading(3, 1e12)])
+    _limits(db_session, 1, None, None)
+    _sync(db_session, t0 + timedelta(seconds=3), readings=[_reading(1, 1e12)])
     assert len(_all(db_session, "out_of_range")) == 1  # both bounds null: nothing new
 
 
 def test_readings_of_one_sync_are_processed_in_list_order(db_session):
     t0 = datetime.now(timezone.utc)
-    _limits(db_session, 3, 0, 100)
-    _sync(db_session, t0, readings=[_reading(3, 150.0), _reading(3, 50.0)])
+    _limits(db_session, 1, 0, 100)
+    _sync(db_session, t0, readings=[_reading(1, 150.0), _reading(1, 50.0)])
     assert [r.status for r in _all(db_session, "out_of_range")] == ["resolved"]
-    _sync(db_session, t0 + timedelta(seconds=1), readings=[_reading(3, 50.0), _reading(3, 150.0)])
+    _sync(db_session, t0 + timedelta(seconds=1), readings=[_reading(1, 50.0), _reading(1, 150.0)])
     assert [r.status for r in _all(db_session, "out_of_range")] == ["resolved", "open"]
 
 
 def test_message_uses_one_decimal_with_a_comma_but_the_value_is_raw(db_session):
-    _limits(db_session, 3, 0.5, 100.5)
-    _sync(db_session, datetime.now(timezone.utc), readings=[_reading(3, 100.74)])
+    db_session.get(Sensor, 1).unit = "cm"
+    _limits(db_session, 1, 0.5, 100.5)
+    _sync(db_session, datetime.now(timezone.utc), readings=[_reading(1, 100.74)])
     a = _all(db_session, "out_of_range")[0]
     assert a.value == 100.74
     assert "100,7 cm" in a.message and "válido de 0,5 a 100,5" in a.message
@@ -251,16 +252,16 @@ def test_message_uses_one_decimal_with_a_comma_but_the_value_is_raw(db_session):
 
 def test_a_sensor_that_stops_reporting_goes_stale_at_exactly_the_timeout(db_session):
     t0 = datetime.now(timezone.utc)
-    _sync(db_session, t0, readings=[_reading(1, 1000.0), _reading(2, 1.0), _reading(3, 80.0)])
+    _sync(db_session, t0, readings=[_reading(1, 1000.0), _reading(2, 1.0), _reading(3, 1.0)])
     for i in range(1, 15):
         _sync(db_session, t0 + timedelta(seconds=i), readings=[_reading(1, 1000.0), _reading(2, 1.0)])
     assert _all(db_session, "sensor_stale") == []  # 14 s of silence
     _sync(db_session, t0 + timedelta(seconds=15), readings=[_reading(1, 1000.0), _reading(2, 1.0)])
     rows = _all(db_session, "sensor_stale")
-    assert len(rows) == 1 and rows[0].sensor_id == 3 and "Distancia" in rows[0].message
+    assert len(rows) == 1 and rows[0].sensor_id == 3 and "Obstáculo" in rows[0].message
     _sync(db_session, t0 + timedelta(seconds=16), readings=[_reading(1, 1000.0), _reading(2, 1.0)])
     assert len(_all(db_session, "sensor_stale")) == 1  # one active alert, not one per sync
-    _sync(db_session, t0 + timedelta(seconds=17), readings=[_reading(3, 80.0)])
+    _sync(db_session, t0 + timedelta(seconds=17), readings=[_reading(3, 1.0)])
     assert [r.status for r in _all(db_session, "sensor_stale")] == ["resolved"]
 
 
@@ -408,22 +409,22 @@ def test_open_alert_page_has_a_reconocer_button_only_for_open_alerts(logged_clie
 
 def test_one_active_alert_per_type_and_source(db_session):
     t0 = datetime.now(timezone.utc)
-    _limits(db_session, 3, 0, 100)
     _limits(db_session, 1, 0, 100)
-    _sync(db_session, t0, readings=[_reading(3, 150.0)])
-    _sync(db_session, t0 + timedelta(seconds=1), readings=[_reading(3, 160.0)])
+    _limits(db_session, 3, 0, 100)
+    _sync(db_session, t0, readings=[_reading(1, 150.0)])
+    _sync(db_session, t0 + timedelta(seconds=1), readings=[_reading(1, 160.0)])
     assert len(_all(db_session, "out_of_range")) == 1  # two triggers, one active alert
     alert = _all(db_session, "out_of_range")[0]
     user = User(username="ana", password_hash="x")
     db_session.add(user)
     db_session.commit()
     alerts.acknowledge(db_session, alert.id, user.id, t0)
-    _sync(db_session, t0 + timedelta(seconds=2), readings=[_reading(3, 170.0)])
+    _sync(db_session, t0 + timedelta(seconds=2), readings=[_reading(1, 170.0)])
     assert len(_all(db_session, "out_of_range")) == 1  # acknowledged still blocks a duplicate
-    _sync(db_session, t0 + timedelta(seconds=3), readings=[_reading(3, 50.0)])
-    _sync(db_session, t0 + timedelta(seconds=4), readings=[_reading(3, 150.0)])
+    _sync(db_session, t0 + timedelta(seconds=3), readings=[_reading(1, 50.0)])
+    _sync(db_session, t0 + timedelta(seconds=4), readings=[_reading(1, 150.0)])
     assert [r.status for r in _all(db_session, "out_of_range")] == ["resolved", "open"]
-    _sync(db_session, t0 + timedelta(seconds=5), readings=[_reading(1, 5000.0)])  # another sensor
+    _sync(db_session, t0 + timedelta(seconds=5), readings=[_reading(3, 5000.0)])  # another sensor
     assert sorted(r.sensor_id for r in _active(db_session, "out_of_range")) == [1, 3]
 
 
@@ -484,7 +485,7 @@ def test_fresh_seed_sets_valid_ranges_by_driver_and_the_offline_timeout(db_sessi
     sensors = {s.id: s for s in db_session.scalars(select(Sensor))}
     assert (sensors[1].valid_min, sensors[1].valid_max) == (0, 65535)  # adc
     assert (sensors[2].valid_min, sensors[2].valid_max) == (0, 1)  # digital
-    assert (sensors[3].valid_min, sensors[3].valid_max) == (0, 200)  # hcsr04, params.max_cm
+    assert (sensors[3].valid_min, sensors[3].valid_max) == (0, 1)  # digital (obstáculo)
     assert db_session.scalar(select(Setting.value).where(Setting.key == "offline_timeout_s")) == "15"
 
 

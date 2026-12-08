@@ -365,9 +365,10 @@ def test_sim_values_follow_the_config_thresholds():
     low = sim.sim_values(cfg, 0.0, 40.0)
     high = sim.sim_values(cfg, 20.0, 40.0)
     assert low[1] == 8000 and high[1] == 24000  # 0.5x and 1.5x of 16000
-    assert low[2] == 1.0 and high[2] == 0.0
-    assert sim.sim_values(cfg, 12.0, 40.0)[3] == 8  # trigger threshold 10 minus 2
-    assert high[3] == 200
+    assert low[2] == 1.0 and low[3] == 0.0  # PIR in quarter 0, obstacle clear
+    mid = sim.sim_values(cfg, 12.0, 40.0)  # phase 0.3: the obstacle window, distinct from the PIR's
+    assert mid[3] == 1.0 and mid[2] == 0.0
+    assert high[2] == 0.0 and high[3] == 0.0
 
 
 def test_simulator_without_token_exits_2():

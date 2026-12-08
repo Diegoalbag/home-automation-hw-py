@@ -89,11 +89,12 @@ def test_generate_is_deterministic_and_keeps_rows_by_the_storage_rule():
 def test_a_sparser_step_still_follows_the_storage_rule():
     config = load_config()
     data = demo_history.generate(config, END, hours=2, step_s=5)
+    deadbands = {sd["id"]: sd["deadband"] for sd in config["sensors"]}
     for sid in (1, 2, 3):
         rows = [r for r in data["readings"] if r["sensor_id"] == sid]
         assert len(rows) < data["candidates"][sid]  # steps shorter than the heartbeat are dropped
         for prev, cur in zip(rows, rows[1:]):
-            assert records.should_store(prev["value"], prev["ts"], cur["value"], cur["ts"], 500 if sid == 1 else (0 if sid == 2 else 1))
+            assert records.should_store(prev["value"], prev["ts"], cur["value"], cur["ts"], deadbands[sid])
 
 
 def test_seeder_twice_keeps_counts_and_never_touches_board_or_app_rows(db_session):
@@ -384,7 +385,8 @@ def test_charts_page_has_one_card_per_sensor_in_id_order(logged_client, db_sessi
     by_id = dict(payloads)
     assert by_id[2]["points"] == [[int((start + timedelta(hours=1)).timestamp() * 1000), 1.0]]  # one reading: one point
     assert by_id[1]["points"] == [] and by_id[3]["points"] == []
-    assert by_id[1]["name"] == "Luminosidad" and by_id[2]["driver"] == "digital" and by_id[3]["unit"] == "cm"
+    assert by_id[1]["name"] == "Luminosidad" and by_id[2]["driver"] == "digital"
+    assert by_id[3]["name"] == "Obstáculo" and by_id[3]["unit"] == ""
     assert page.text.count("Sin datos en este rango") == 2
     assert page.text.count("<canvas") == 1 and 'id="chart-2"' in page.text and 'id="chart-1"' not in page.text
     assert page.text.index("/static/vendor/chart.umd.min.js") < page.text.index("/static/charts.js")
@@ -460,12 +462,15 @@ def test_report_gives_samples_min_avg_max_by_sensor_id(db_session):
     start, end = _day()
     _add_values(db_session, 1, [(start + timedelta(minutes=i), v) for i, v in enumerate((10.0, 20.0, 30.0))])
     _add_values(db_session, 1, [(start - timedelta(seconds=1), 999.0), (end, 999.0)])  # outside the range
+    db_session.get(Sensor, 2).unit = "s"  # a real unit is shown; 'raw' and no unit are not
+    db_session.commit()
     rep = history.report(db_session, start, end, now=end + H)
     assert [s["id"] for s in rep["sensors"]] == [1, 2, 3]
     one, two = rep["sensors"][0], rep["sensors"][1]
     assert (one["n"], one["min"], one["avg"], one["max"]) == (3, "10", "20", "30")
     assert (two["n"], two["min"], two["avg"], two["max"]) == (0, "—", "—", "—")
-    assert one["unit"] == "" and rep["sensors"][2]["unit"] == "cm"  # 'raw' is not a unit worth showing
+    assert one["unit"] == "" and two["unit"] == "s"  # 'raw' is not a unit worth showing
+    assert rep["sensors"][2]["unit"] == ""  # the obstacle sensor has no unit
 
 
 def test_report_precision_uses_one_decimal_with_a_comma(db_session):

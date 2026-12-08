@@ -62,8 +62,11 @@ def _daylight(minute):
     return 0.0
 
 
-def _candidate(sensor, config, t, rng):
-    """One candidate value for one sensor at local time `t`."""
+def _candidate(sensor, config, t, rng, digital_rank=0):
+    """One candidate value for one sensor at local time `t`.
+
+    digital_rank is the sensor's ordinal among the digital sensors by id: the first one is the PIR
+    (evening presence profile), later ones are the IR obstacle module (rare 0/1 hits)."""
     driver = sensor["driver"]
     if driver == "adc":
         thr = _first_threshold(config, sensor["id"], "require")
@@ -72,6 +75,8 @@ def _candidate(sensor, config, t, rng):
         light = _daylight(local.hour * 60 + local.minute + local.second / 60.0)
         level = 0.5 + 1.1 * light  # dark 0.5 x the threshold, bright 1.6 x
         return thr * level * (1.0 + rng.uniform(-0.015, 0.015))
+    if driver == "digital" and digital_rank > 0:
+        return 1.0 if rng.random() < 0.03 else 0.0
     if driver == "digital":
         hour = t.astimezone().hour
         p = 0.20 if 18 <= hour < 23 else 0.02
@@ -104,6 +109,7 @@ def generate(config, end, hours=DEFAULT_HOURS, step_s=STEP_S, seed=7):
     light_on = {r["id"]: False for r in rooms}
 
     outages = [(start + timedelta(seconds=window_s * f), start + timedelta(seconds=window_s * f + d)) for f, d in OUTAGES]
+    digital_ids = [s["id"] for s in sensors if s["driver"] == "digital"]
     stale_sensor = next((s for s in sensors if s["driver"] == "digital"), None)
     stale = None
     if stale_sensor is not None:
@@ -123,7 +129,8 @@ def generate(config, end, hours=DEFAULT_HOURS, step_s=STEP_S, seed=7):
         for s in sensors:
             if stale is not None and s is stale_sensor and stale[0] <= t < stale[1]:
                 continue
-            value = _candidate(s, config, t, rng)
+            rank = digital_ids.index(s["id"]) if s["driver"] == "digital" else 0
+            value = _candidate(s, config, t, rng, rank)
             values[s["id"]] = value
             candidates[s["id"]] += 1
             prev_value, prev_ts = last.get(s["id"], (None, None))

@@ -9,16 +9,16 @@ from backend.app.reasons import NEG_OP, OP_TEXT, cond_text, fmt_num, reason_text
 CFG = json.loads((Path(__file__).resolve().parents[1] / "shared" / "sala_config.json").read_text(encoding="utf-8"))
 SALA = CFG["rooms"][0]
 SENSOR_DEFS = {s["id"]: s for s in CFG["sensors"]}
-LUM, MOV, DIST = 1, 2, 3
+LUM, MOV, OBST = 1, 2, 3
 REQ = SALA["auto"]["require"][0]
 TRIG0, TRIG1 = SALA["auto"]["trigger"]
 LUM_T = REQ["threshold"]
 LUM_H = REQ["hyst"]
-DIST_T = TRIG0["threshold"]
+OBST_T = TRIG0["threshold"]
 
 
-def sensors(lum=None, mov=None, dist=None):
-    values = {LUM: lum, MOV: mov, DIST: dist}
+def sensors(lum=None, mov=None, obst=None):
+    values = {LUM: lum, MOV: mov, OBST: obst}
     return {i: {"id": i, "name": SENSOR_DEFS[i]["name"], "value": values[i]} for i in SENSOR_DEFS}
 
 
@@ -65,20 +65,20 @@ def test_manual_and_default_codes():
 
 
 def test_trigger_names_requires_and_the_first_trigger():
-    text = reason_text(room("auto:trigger"), sensors(lum=LUM_T - 4000, mov=0, dist=DIST_T - 2))
-    assert text == "Auto: luminosidad %d < umbral %d y distancia %d < umbral %d" % (LUM_T - 4000, LUM_T, DIST_T - 2, DIST_T)
+    text = reason_text(room("auto:trigger"), sensors(lum=LUM_T - 4000, mov=0, obst=1))
+    assert text == "Auto: luminosidad %d < umbral %d y obstáculo 1 = umbral %d" % (LUM_T - 4000, LUM_T, OBST_T)
 
 
 def test_first_trigger_by_position_wins_when_several_hold():
-    both = reason_text(room("auto:trigger"), sensors(lum=1000, mov=1, dist=DIST_T - 2))
-    assert "distancia" in both and "movimiento" not in both
-    second = reason_text(room("auto:trigger"), sensors(lum=1000, mov=1, dist=200))
+    both = reason_text(room("auto:trigger"), sensors(lum=1000, mov=1, obst=1))
+    assert "obstáculo" in both and "movimiento" not in both
+    second = reason_text(room("auto:trigger"), sensors(lum=1000, mov=1, obst=0))
     assert second == "Auto: luminosidad 1000 < umbral %d y movimiento 1 = umbral 1" % LUM_T
 
 
 def test_hysteresis_band_names_the_release_value():
     value = LUM_T + 2000  # above the threshold, below threshold + hysteresis
-    text = reason_text(room("auto:trigger"), sensors(lum=value, mov=1, dist=200))
+    text = reason_text(room("auto:trigger"), sensors(lum=value, mov=1, obst=0))
     assert "luminosidad %d < %d (umbral %d con histéresis %d)" % (value, LUM_T + LUM_H, LUM_T, LUM_H) in text
 
 
@@ -98,8 +98,8 @@ def test_idle_first_failing_require():
 
 
 def test_idle_with_requires_holding_lists_every_trigger():
-    text = reason_text(room("auto:idle", on=False), sensors(lum=1000, mov=0, dist=200))
-    assert text == "Auto: ningún disparador activo (distancia 200 ≥ umbral %d, movimiento 0 ≠ umbral 1)" % DIST_T
+    text = reason_text(room("auto:idle", on=False), sensors(lum=1000, mov=0, obst=0))
+    assert text == "Auto: ningún disparador activo (obstáculo 0 ≠ umbral %d, movimiento 0 ≠ umbral 1)" % OBST_T
 
 
 def test_idle_with_missing_require_value_waits_for_readings():
@@ -108,7 +108,7 @@ def test_idle_with_missing_require_value_waits_for_readings():
 
 def test_missing_trigger_values_print_a_dash():
     text = reason_text(room("auto:idle", on=False), sensors(lum=1000))
-    assert text == "Auto: ningún disparador activo (distancia — ≥ umbral %d, movimiento — ≠ umbral 1)" % DIST_T
+    assert text == "Auto: ningún disparador activo (obstáculo — ≠ umbral %d, movimiento — ≠ umbral 1)" % OBST_T
 
 
 def test_idle_without_rules_waits_for_readings():
@@ -128,7 +128,7 @@ def test_unknown_code_is_shown_as_is():
 def test_every_code_gives_nonempty_text_without_the_configured_mode(code):
     r = room(code)
     r["mode"] = "manual"  # the configured mode must never leak into the text of an auto code
-    text = reason_text(r, sensors(lum=1000, mov=1, dist=5))
+    text = reason_text(r, sensors(lum=1000, mov=1, obst=1))
     assert text
     if code.startswith("auto:"):
         assert text.startswith("Auto:") and "Manual" not in text
