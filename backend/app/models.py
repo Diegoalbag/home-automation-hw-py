@@ -73,7 +73,7 @@ class Room(Base):
     mode: Mapped[str] = mapped_column(Text, server_default=text("'auto'"))
     manual_on: Mapped[bool] = mapped_column(server_default=false())
     default_on: Mapped[bool] = mapped_column(server_default=false())
-    hold_s: Mapped[float] = mapped_column(server_default=text("25"))
+    hold_s: Mapped[float] = mapped_column(server_default=text("10"))
     min_on_s: Mapped[float] = mapped_column(server_default=text("3"))
     min_off_s: Mapped[float] = mapped_column(server_default=text("1"))
     light_on: Mapped[bool | None]  # last REPORTED state (cache)

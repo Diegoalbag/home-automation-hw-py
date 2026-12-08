@@ -250,7 +250,7 @@ Respuesta con una versión nueva (documento completo):
           "trigger": [
             {"sensor_id": 2, "op": "==", "threshold": 1, "hyst": 0}
           ],
-          "hold_s": 25,
+          "hold_s": 10,
           "min_on_s": 3,
           "min_off_s": 1
         }

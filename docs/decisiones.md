@@ -127,3 +127,16 @@ Decisiones de diseño del proyecto Casa Domótica. Cada entrada indica fecha, co
   - Los registros de pruebas anteriores conservan lo que se ejecutó en su fecha.
 - **Evidencia:** la corrida de pytest de esta tarea, la tabla regenerada `docs/diseno/pines.md` y la salida del despliegue registrada en el SUMMARY de la tarea rápida 261208-jvs.
 - **Reversibilidad:** reversible (cambia la configuración y documentos; los drivers se conservan).
+
+## DEC-13 La luz de la Sala se mantiene 10 s tras el último movimiento (antes 25 s)
+
+- **Fecha:** 2026-12-08
+- **Contexto:** en la maqueta el PIR (HC-SR501, jumper en H, perilla de tiempo al mínimo) emite pulsos de 1 a 2 s mientras hay movimiento, con huecos de hasta unos 10 s entre pulsos (captura de banco del 2026-12-08: `000010000010000011000000000010000100000000010000001000011...`). El usuario quiere la luz encendida mientras haya movimiento y apagada poco después de que cese; con `hold_s` 25 la luz seguía encendida 25 s después del último pulso.
+- **Decisión:** `auto.hold_s` de la Sala pasa de 25 a 10 s. Sigue cubriendo los huecos entre pulsos sin parpadeo y apaga la luz poco después de que se detiene el movimiento. El valor por defecto de `rooms.hold_s` (semilla y base) también pasa a 10. No cambian el umbral calibrado de luminosidad (14677, histéresis 3490), `min_on_s` ni `min_off_s`.
+- **Consecuencias:**
+  - `shared/sala_config.json`, el ejemplo de `docs/contract.md`, el valor por defecto de `backend/app/seed.py` y de `backend/app/models.py` y `docs/schema.sql` pasan a 10.
+  - La base `casa` en marcha se actualiza sin `seed --reset`: se fija `rooms.hold_s = 10` de la Sala y se incrementa `config_version`; la placa recibe la configuración nueva en su siguiente sincronización.
+  - Los casos del motor que pasan `hold_s` explícito no cambian.
+  - Los registros de pruebas anteriores conservan lo que se ejecutó en su fecha.
+- **Evidencia:** la corrida de pytest de la tarea rápida 261208-lok y su SUMMARY (versiones de configuración antes y después y `applied_version` de la placa).
+- **Reversibilidad:** reversible (un valor de configuración; se vuelve a 25 desde la app o con otra versión de configuración).

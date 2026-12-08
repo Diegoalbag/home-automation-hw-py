@@ -84,7 +84,7 @@ def seed(session, config, device_token):
                 mode=r.get("mode", "auto"),
                 manual_on=r.get("manual_on", False),
                 default_on=r.get("default_on", False),
-                hold_s=auto.get("hold_s", 25),
+                hold_s=auto.get("hold_s", 10),
                 min_on_s=auto.get("min_on_s", 3),
                 min_off_s=auto.get("min_off_s", 1),
             )

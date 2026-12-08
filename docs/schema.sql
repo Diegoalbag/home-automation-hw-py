@@ -185,7 +185,7 @@ CREATE TABLE public.rooms (
     mode text DEFAULT 'auto'::text NOT NULL,
     manual_on boolean DEFAULT false NOT NULL,
     default_on boolean DEFAULT false NOT NULL,
-    hold_s double precision DEFAULT 25 NOT NULL,
+    hold_s double precision DEFAULT 10 NOT NULL,
     min_on_s double precision DEFAULT 3 NOT NULL,
     min_off_s double precision DEFAULT 1 NOT NULL,
     light_on boolean,

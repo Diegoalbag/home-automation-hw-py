@@ -59,7 +59,7 @@
             "hyst": 0
           }
         ],
-        "hold_s": 25,
+        "hold_s": 10,
         "min_on_s": 3,
         "min_off_s": 1
       }
