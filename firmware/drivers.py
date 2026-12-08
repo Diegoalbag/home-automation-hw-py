@@ -24,16 +24,21 @@ class Adc:
 
 
 class Digital:
-    """Digital input (PIR). Reads 0.0 during the warm-up window (D-04)."""
+    """Digital input for the PIR and the IR obstacle module.
 
-    def __init__(self, pin, warmup_s=0, **_):
+    invert=True is for active-low outputs such as the LM393 module (OUT low = obstacle), so 1.0 always
+    means detected (DEC-11). Reads 0.0 during the warm-up window (D-04).
+    """
+
+    def __init__(self, pin, warmup_s=0, invert=False, **_):
         self.p = Pin(pin, Pin.IN)
         self.warm_ms = warmup_s * 1000
+        self.invert = 1 if invert else 0
 
     def read(self, now_ms):
         if now_ms < self.warm_ms:
             return 0.0
-        return 1.0 if self.p.value() else 0.0
+        return float((1 if self.p.value() else 0) ^ self.invert)
 
 
 class Hcsr04:

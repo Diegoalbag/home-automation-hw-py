@@ -27,13 +27,13 @@
     {
       "id": 3,
       "room_id": 1,
-      "name": "Distancia",
-      "unit": "cm",
-      "driver": "hcsr04",
-      "pin": 12,
-      "poll_ms": 150,
-      "deadband": 1,
-      "params": {"echo_pin": 14, "timeout_us": 12000, "max_cm": 200, "smooth": 3, "median": true}
+      "name": "Obstáculo",
+      "unit": null,
+      "driver": "digital",
+      "pin": 14,
+      "poll_ms": 100,
+      "deadband": 0,
+      "params": {"invert": true, "smooth": 1}
     }
   ],
   "rooms": [
@@ -49,7 +49,7 @@
           {"sensor_id": 1, "op": "<", "threshold": 16000, "hyst": 4000}
         ],
         "trigger": [
-          {"sensor_id": 3, "op": "<", "threshold": 10, "hyst": 4},
+          {"sensor_id": 3, "op": "==", "threshold": 1, "hyst": 0},
           {"sensor_id": 2, "op": "==", "threshold": 1, "hyst": 0}
         ],
         "hold_s": 25,

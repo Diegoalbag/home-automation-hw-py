@@ -161,26 +161,34 @@ def sala():
 
 
 def sensor_ids(cfg):
-    """Sensor ids by driver, from the config document (no ids hardcoded)."""
-    by = {}
+    """(adc id, PIR id, obstacle id) by role, from the config document (no ids hardcoded).
+
+    digital without params.invert = PIR; digital with params.invert true = IR obstacle module.
+    """
+    ldr = pir = obst = None
     for s in cfg["sensors"]:
-        by[s["driver"]] = s["id"]
-    return by["adc"], by["digital"], by["hcsr04"]
+        if s["driver"] == "adc":
+            ldr = s["id"]
+        elif s["driver"] == "digital" and s.get("params", {}).get("invert"):
+            obst = s["id"]
+        elif s["driver"] == "digital":
+            pir = s["id"]
+    return ldr, pir, obst
 
 
 def levels(cfg):
-    """(dark LDR value, hand distance, no-hand distance, no-motion) derived from the rule."""
+    """(dark LDR value, obstacle active, obstacle clear, no-motion) derived from the rule."""
     auto = cfg["rooms"][0]["auto"]
     ldr, pir, hc = sensor_ids(cfg)
     dark = next(c for c in auto["require"] if c["sensor_id"] == ldr)["threshold"] - 1
-    hand = next(c for c in auto["trigger"] if c["sensor_id"] == hc)["threshold"] - 1
-    far = next(s for s in cfg["sensors"] if s["id"] == hc)["params"]["max_cm"]
-    return dark, hand, far, 0.0
+    obst = float(next(c for c in auto["trigger"] if c["sensor_id"] == hc)["threshold"])
+    clear = 0.0
+    return dark, obst, clear, 0.0
 
 
-def build_fake(app, cfg, dark, hand, motion=0.0):
+def build_fake(app, cfg, dark, obst, motion=0.0):
     ldr, pir, hc = sensor_ids(cfg)
-    drivers = {ldr: FakeSensor(dark), pir: FakeSensor(motion), hc: FakeSensor(hand)}
+    drivers = {ldr: FakeSensor(dark), pir: FakeSensor(motion), hc: FakeSensor(obst)}
     sensors = [app.make_sensor(s, drivers[s["id"]]) for s in cfg["sensors"]]
     pin = FakePin()
     rooms = [app.make_room(cfg["rooms"][0], pin)]
@@ -219,8 +227,8 @@ async def run_for(seconds, *coros):
 
 def test_control_loop_keeps_ticking_while_backend_blackholed(fw, capsys):
     cfg = sala()
-    dark, hand, far, _ = levels(cfg)
-    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, hand)
+    dark, obst, clear, _ = levels(cfg)
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, obst)
     stats = fw.new_stats()
     dev = {
         "device_id": "casa-sala",
@@ -254,8 +262,8 @@ def test_net_task_reports_to_real_backend(fw, backend_server, monkeypatch, capsy
     monkeypatch.setattr(gc, "mem_free", lambda: 20000, raising=False)
     cfg = sala()
     cfg["sync_ms"] = 200
-    dark, hand, far, _ = levels(cfg)
-    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, hand)
+    dark, obst, clear, _ = levels(cfg)
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, obst)
     stats = fw.new_stats()
     dev = json.loads((FIRMWARE / "device_config.example.json").read_text())
     dev["backend_host"], dev["backend_port"] = backend_server
@@ -284,8 +292,8 @@ def test_net_task_reports_to_real_backend(fw, backend_server, monkeypatch, capsy
 
 def test_memgc_is_minus_one_before_any_sync(fw, capsys):
     cfg = sala()
-    dark, hand, far, _ = levels(cfg)
-    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, hand)
+    dark, obst, clear, _ = levels(cfg)
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, obst)
     stats = fw.new_stats()
     assert stats["mem_gc_min"] == -1
 
@@ -331,15 +339,15 @@ def test_hold_then_off_on_fake_hardware(fw):
     cfg = sala()
     cfg["rooms"][0]["auto"]["hold_s"] = 0.3
     cfg["rooms"][0]["auto"]["min_on_s"] = 0
-    dark, hand, far, _ = levels(cfg)
-    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, hand)
+    dark, obst, clear, _ = levels(cfg)
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, obst)
     stats = fw.new_stats()
     ldr, pir, hc = sensor_ids(cfg)
 
     async def scenario():
         await asyncio.sleep(0.6)
         assert pin.v == 1
-        drivers[hc].value = far  # the hand leaves
+        drivers[hc].value = clear  # the obstacle goes away
 
     async def go():
         await run_for(2.0, fw.control_loop(rooms, sensors, stats), scenario())
@@ -361,8 +369,8 @@ def bright_value(cfg):
 def test_manual_switch_in_app_drives_firmware_pin(fw, backend_server, db_session):
     cfg = sala()
     original = copy.deepcopy(cfg)
-    dark, hand, far, _ = levels(cfg)
-    drivers, sensors, rooms, pin = build_fake(fw, cfg, bright_value(cfg), far)
+    dark, obst, clear, _ = levels(cfg)
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, bright_value(cfg), clear)
     stats = fw.new_stats()
     dev = device_cfg(backend_server)
     seen = {}
@@ -402,9 +410,9 @@ def test_manual_switch_in_app_drives_firmware_pin(fw, backend_server, db_session
 
 def test_threshold_edit_applies_without_reboot(fw, backend_server, db_session):
     cfg = sala()
-    dark, hand, far, _ = levels(cfg)
+    dark, obst, clear, _ = levels(cfg)
     reading = bright_value(cfg)
-    drivers, sensors, rooms, pin = build_fake(fw, cfg, reading, hand)  # a hand is present
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, reading, obst)  # an obstacle is present
     stats = fw.new_stats()
     dev = device_cfg(backend_server)
     ldr = sensor_ids(cfg)[0]
@@ -572,8 +580,8 @@ def test_boot_from_saved_document_applies_light_without_backend(fw, capsys):
     fw.cfgstore.save(cfg, fw.CFG_PATH)
     saved = fw.cfgstore.load(fw.CFG_PATH)  # what run() does before build() and before any network call
     assert saved is not None
-    dark, hand, far, _ = levels(saved)
-    drivers, sensors, rooms, pin = build_fake(fw, saved, bright_value(saved), far)
+    dark, obst, clear, _ = levels(saved)
+    drivers, sensors, rooms, pin = build_fake(fw, saved, bright_value(saved), clear)
     stats = fw.new_stats()
     dev = {
         "device_id": "casa-sala",
@@ -608,8 +616,8 @@ def test_wifi_drop_rejoins_through_known_networks(fw, backend_server, monkeypatc
     monkeypatch.setitem(sys.modules, "network", fake)
     importlib.reload(fw.net)
     cfg = sala()
-    dark, hand, far, _ = levels(cfg)
-    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, hand)
+    dark, obst, clear, _ = levels(cfg)
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, obst)
     stats = fw.new_stats()
     dev = device_cfg(
         backend_server,
@@ -643,8 +651,8 @@ def test_wifi_drop_rejoins_through_known_networks(fw, backend_server, monkeypatc
 
 def test_backend_returns_without_restart(fw, backend_server, monkeypatch):
     cfg = sala()
-    dark, hand, far, _ = levels(cfg)
-    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, hand)
+    dark, obst, clear, _ = levels(cfg)
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, obst)
     stats = fw.new_stats()
     dev = device_cfg(backend_server)
     real = fw.httpmini.request
@@ -685,8 +693,8 @@ def test_no_token_or_wifi_password_in_output(fw, backend_server, monkeypatch, ca
     monkeypatch.setitem(sys.modules, "network", fake)
     importlib.reload(fw.net)
     cfg = sala()
-    dark, hand, far, _ = levels(cfg)
-    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, hand)
+    dark, obst, clear, _ = levels(cfg)
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, obst)
     stats = fw.new_stats()
     dev = device_cfg(
         backend_server,
@@ -805,10 +813,10 @@ def test_no_scan_call_and_no_gpio_literals(monkeypatch):
             nulled["pin"] = None
             with pytest.raises(ValueError, match="pin sin asignar"):
                 drivers.make(nulled)
-        hc = next(s for s in sala()["sensors"] if s["driver"] == "hcsr04")
-        no_echo = copy.deepcopy(hc)
-        no_echo["pin"] = 1
-        no_echo["params"]["echo_pin"] = None
+        no_echo = {
+            "id": 9, "pin": 1, "driver": "hcsr04",
+            "params": {"echo_pin": None, "timeout_us": 12000, "max_cm": 200},
+        }
         with pytest.raises(ValueError, match="pin sin asignar"):
             drivers.make(no_echo)
         room_cfg = {"sensors": [], "rooms": [{"id": 1, "light": {"pin": None, "active_high": True}}]}
@@ -850,3 +858,48 @@ def test_firmware_sources_compile(tmp_path):
     assert files
     for i, path in enumerate(files):
         py_compile.compile(str(path), cfile=str(tmp_path / ("%d.pyc" % i)), doraise=True)
+
+
+def test_digital_driver_invert(monkeypatch):
+    machine = make_fake_machine()
+    for name in FW_MODULES:
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    monkeypatch.setitem(sys.modules, "machine", machine)
+    monkeypatch.setitem(sys.modules, "network", make_fake_network())
+    monkeypatch.syspath_prepend(str(SHARED))
+    monkeypatch.syspath_prepend(str(FIRMWARE))
+    importlib.invalidate_caches()
+
+    class StubPin:
+        def __init__(self, v):
+            self.v = v
+
+        def value(self):
+            return self.v
+
+    try:
+        drivers = importlib.import_module("drivers")
+        inv = drivers.Digital(14, invert=True)
+        inv.p = StubPin(0)
+        assert inv.read(0) == 1.0
+        inv.p = StubPin(1)
+        assert inv.read(0) == 0.0
+        plain = drivers.Digital(13)
+        plain.p = StubPin(1)
+        assert plain.read(0) == 1.0
+        plain.p = StubPin(0)
+        assert plain.read(0) == 0.0
+        warm = drivers.Digital(14, warmup_s=60, invert=True)
+        warm.p = StubPin(0)
+        assert warm.read(59999) == 0.0
+        assert warm.read(60000) == 1.0
+        scfg = copy.deepcopy(next(s for s in sala()["sensors"] if s["id"] == sensor_ids(sala())[2]))
+        drv = drivers.make(scfg)
+        assert isinstance(drv, drivers.Digital)
+        drv.p = StubPin(0)
+        assert drv.read(0) == 1.0
+        drv.p = StubPin(1)
+        assert drv.read(0) == 0.0
+    finally:
+        for name in FW_MODULES:
+            sys.modules.pop(name, None)

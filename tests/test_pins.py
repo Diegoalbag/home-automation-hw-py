@@ -18,31 +18,40 @@ def _config():
     return json.loads((ROOT / "shared" / "sala_config.json").read_text(encoding="utf-8"))
 
 
-def _by_driver(config):
-    return {s["driver"]: s for s in config["sensors"]}
+def _by_role(config):
+    """adc = LDR; digital without params.invert = PIR; digital with params.invert true = IR obstacle."""
+    roles = {}
+    for s in config["sensors"]:
+        if s["driver"] == "adc":
+            roles["adc"] = s
+        elif s["driver"] == "digital" and s.get("params", {}).get("invert"):
+            roles["obstacle"] = s
+        elif s["driver"] == "digital":
+            roles["pir"] = s
+    return roles
 
 
 def test_pins_match_config_and_rules():
     p = _pins()
     cfg = _config()
-    sensors = _by_driver(cfg)
+    sensors = _by_role(cfg)
 
     # Every pin in the config document is set (no null left) and equals its pins.py constant.
     assert sensors["adc"]["pin"] == p.LDR
-    assert sensors["digital"]["pin"] == p.PIR
-    assert sensors["hcsr04"]["pin"] == p.HCSR04_TRIG
-    assert sensors["hcsr04"]["params"]["echo_pin"] == p.HCSR04_ECHO
+    assert sensors["pir"]["pin"] == p.PIR
+    assert sensors["obstacle"]["pin"] == p.IR_OBST
+    assert sensors["obstacle"]["params"]["invert"] is True
     assert cfg["rooms"][0]["light"]["pin"] == p.LIGHT_SALA
     for s in cfg["sensors"]:
         assert s["pin"] is not None, s["name"]
-    assert sensors["hcsr04"]["params"]["echo_pin"] is not None
+    assert not hasattr(p, "HCSR04_TRIG") and not hasattr(p, "HCSR04_ECHO")
     assert cfg["rooms"][0]["light"]["pin"] is not None
 
     # The LDR is the single ADC channel, not a GPIO.
     assert p.LDR in p.ADC_CHANNELS
 
-    # The four GPIOs are unique, safe, and labelled.
-    gpios = [p.PIR, p.HCSR04_TRIG, p.HCSR04_ECHO, p.LIGHT_SALA]
+    # The three GPIOs are unique, safe, and labelled.
+    gpios = [p.PIR, p.IR_OBST, p.LIGHT_SALA]
     assert len(set(gpios)) == len(gpios), gpios
     for g in gpios:
         assert g in p.GPIO_OK, g

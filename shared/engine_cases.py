@@ -28,7 +28,8 @@ def _approx(a, b):
 
 def _room(hold_s=25, min_on_s=3, min_off_s=1):
     # Inline room: sensor 1 = light (dark when < 100, released at 120),
-    # sensor 3 = distance (hand when < 10, released at 14), sensor 2 = PIR (== 1).
+    # sensor 3 = a generic '<' trigger (active below 10, released at 14), independent of
+    # sala_config.json, sensor 2 = PIR (== 1).
     return {
         "mode": "auto",
         "manual_on": False,
@@ -46,36 +47,49 @@ def _room(hold_s=25, min_on_s=3, min_off_s=1):
     }
 
 
+def _active_inactive(c):
+    # (value that activates the condition, value that clears it) derived from the op.
+    t = c["threshold"]
+    h = c.get("hyst", 0)
+    op = c["op"]
+    if op == "<" or op == "<=":
+        return (t - 1, t + h + 1)
+    if op == ">" or op == ">=":
+        return (t + 1, t - h - 1)
+    return (t, t - 1 if t >= 1 else t + 1)
+
+
 def _cfg_inputs():
     room = load_sala_config()["rooms"][0]
     a = room["auto"]
     req = a["require"][0]
-    hand_c = a["trigger"][0]
+    obst_c = a["trigger"][0]
     pir_c = a["trigger"][1]
+    active, inactive = _active_inactive(obst_c)
     return {
         "room": room,
         "dark": req["threshold"] - 1,
         "bright": req["threshold"] + req["hyst"] + 1,
-        "hand": hand_c["threshold"] - 1,
-        "nohand": 200,
+        "obst": active,
+        "clear": inactive,
         "ldr_id": req["sensor_id"],
-        "hand_id": hand_c["sensor_id"],
+        "obst_id": obst_c["sensor_id"],
         "pir_id": pir_c["sensor_id"],
         "pir_on": pir_c["threshold"],
         "hold_ms": a["hold_s"] * 1000,
     }
 
 
-def _vals(ci, ldr, hand, pir):
-    return {ci["ldr_id"]: ldr, ci["hand_id"]: hand, ci["pir_id"]: pir}
+def _vals(ci, ldr, obst, pir):
+    return {ci["ldr_id"]: ldr, ci["obst_id"]: obst, ci["pir_id"]: pir}
 
 
-def test_dark_and_hand_turns_on_then_hold_then_off():
+def test_dark_and_obstacle_turns_on_then_hold_then_off():
     ci = _cfg_inputs()
     room = ci["room"]
     st = engine.new_state()
-    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["hand"], 0), st, 0) == (True, engine.R_TRIGGER)
-    away = _vals(ci, ci["dark"], ci["nohand"], 0)
+    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["obst"], 0), st, 0) == (True, engine.R_TRIGGER)
+    away = _vals(ci, ci["dark"], ci["clear"], 0)
     assert engine.evaluate(room, away, st, 1000) == (True, engine.R_HOLD)
     assert engine.evaluate(room, away, st, ci["hold_ms"] - 1) == (True, engine.R_HOLD)
     assert engine.evaluate(room, away, st, ci["hold_ms"]) == (False, engine.R_IDLE)
@@ -147,7 +161,7 @@ def test_default_mode_without_auto():
 def test_pir_alone_triggers():
     ci = _cfg_inputs()
     st = engine.new_state()
-    vals = _vals(ci, ci["dark"], ci["nohand"], ci["pir_on"])
+    vals = _vals(ci, ci["dark"], ci["clear"], ci["pir_on"])
     assert engine.evaluate(ci["room"], vals, st, 0) == (True, engine.R_TRIGGER)
 
 
@@ -245,15 +259,15 @@ def test_sala_config_default_rule():
     a = room["auto"]
     assert len(a["require"]) == 1 and len(a["trigger"]) == 2
     assert a["hold_s"] > 0 and a["min_on_s"] >= 0 and a["min_off_s"] >= 0
-    # Bright light keeps it OFF even with a hand.
+    # Bright light keeps it OFF even with an obstacle.
     st = engine.new_state()
-    assert engine.evaluate(room, _vals(ci, ci["bright"], ci["hand"], 0), st, 0) == (False, engine.R_IDLE)
-    # Dark with no hand and no PIR keeps it OFF.
-    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["nohand"], 0), st, 100) == (False, engine.R_IDLE)
-    # Dark plus a hand turns it ON; going bright releases it once min_on_s has passed.
-    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["hand"], 0), st, 200) == (True, engine.R_TRIGGER)
+    assert engine.evaluate(room, _vals(ci, ci["bright"], ci["obst"], 0), st, 0) == (False, engine.R_IDLE)
+    # Dark with no obstacle and no PIR keeps it OFF.
+    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["clear"], 0), st, 100) == (False, engine.R_IDLE)
+    # Dark plus an obstacle turns it ON; going bright releases it once min_on_s has passed.
+    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["obst"], 0), st, 200) == (True, engine.R_TRIGGER)
     later = 200 + a["min_on_s"] * 1000
-    assert engine.evaluate(room, _vals(ci, ci["bright"], ci["hand"], 0), st, later) == (False, engine.R_IDLE)
+    assert engine.evaluate(room, _vals(ci, ci["bright"], ci["obst"], 0), st, later) == (False, engine.R_IDLE)
 
 
 def test_reason_code_values():
