@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -73,15 +74,6 @@ def test_a0_divider_classification():
     assert e.value.code == 5
 
 
-def test_hand_straddles():
-    # módulo IR de obstáculos (DEC-11): 1 con la mano dentro, 0 fuera
-    assert cal.hand_straddles(1, 0) is True
-    assert cal.hand_straddles(1.0, 0.0) is True
-    assert cal.hand_straddles(0, 0) is False
-    assert cal.hand_straddles(1, 1) is False
-    assert cal.hand_straddles(0, 1) is False
-
-
 def test_apply_ldr_changes_only_two_values():
     original = cfg()
     snapshot = json.loads(json.dumps(original))
@@ -117,20 +109,22 @@ def test_engine_follows_calibrated_document():
     document = cal.apply_ldr(cfg(), 24000, 8000)
     room = document["rooms"][0]
     ldr = [s["id"] for s in document["sensors"] if s["driver"] == "adc"][0]
-    pir, obst = [s["id"] for s in document["sensors"] if s["driver"] == "digital"]
+    digital = [s["id"] for s in document["sensors"] if s["driver"] == "digital"]
+    assert len(digital) == 1
+    pir = digital[0]
     thr, hyst = 24000, 8000
     st = engine.new_state()
-    # oscuro más obstáculo: enciende por trigger
-    on, reason = engine.evaluate(room, {ldr: thr - 1, pir: 0, obst: 1}, st, 10_000)
+    # oscuro más movimiento: enciende por trigger
+    on, reason = engine.evaluate(room, {ldr: thr - 1, pir: 1}, st, 10_000)
     assert (on, reason) == (True, "auto:trigger")
     # el LED sobre la LDR tapada sube la lectura, pero sigue dentro de la banda: no se suelta
-    on, reason = engine.evaluate(room, {ldr: thr + hyst - 1, pir: 0, obst: 1}, st, 20_000)
+    on, reason = engine.evaluate(room, {ldr: thr + hyst - 1, pir: 1}, st, 20_000)
     assert on is True
-    # luz del día (threshold + hyst + 1): apaga pasado min_on_s
-    on, reason = engine.evaluate(room, {ldr: thr + hyst + 1, pir: 0, obst: 0}, st, 40_000)
+    # luz del día (threshold + hyst + 1) y sin movimiento: apaga pasado min_on_s
+    on, reason = engine.evaluate(room, {ldr: thr + hyst + 1, pir: 0}, st, 40_000)
     assert on is False
-    # claro y con obstáculo: sigue apagada
-    on, _ = engine.evaluate(room, {ldr: thr + hyst + 1, pir: 0, obst: 1}, st, 60_000)
+    # claro y con movimiento: sigue apagada
+    on, _ = engine.evaluate(room, {ldr: thr + hyst + 1, pir: 1}, st, 60_000)
     assert on is False
 
 
@@ -145,3 +139,59 @@ def test_cli_help_and_board_code_uses_pins():
     assert re.search(r"ADC\(%d\)", src) and "read_u16()" in src
     assert "attn" not in src.lower()
     assert "HCSR04" not in src and "Hcsr04" not in src
+    assert "Paso 3" not in src and "Paso 4" not in src
+
+
+def _stub_board(monkeypatch, tmp_path):
+    """Stub every board read and the deploy; point CONFIG and CALIBRATION_TXT into tmp_path."""
+    config = tmp_path / "sala_config.json"
+    config.write_text(CONFIG.read_text())
+    calibration = tmp_path / "calibration.txt"
+    monkeypatch.setattr(cal, "CONFIG", config)
+    monkeypatch.setattr(cal, "CALIBRATION_TXT", calibration)
+    monkeypatch.setattr(cal, "_wait", lambda prompt: None)
+    monkeypatch.setattr(cal, "read_a0_raw", lambda n, port=None: [300] * 16)
+    ldr_reads = iter([[8000] * 10, [9000] * 10, [40000] * 10])
+    monkeypatch.setattr(cal, "read_ldr", lambda *a, **k: next(ldr_reads))
+    monkeypatch.setattr(
+        cal, "load_pins",
+        lambda: types.SimpleNamespace(VARIANT="ESP8266EX", BOARD="NodeMCU", LDR=0, LIGHT_SALA=5),
+    )
+    calls = []
+
+    def fake_call(argv, **kwargs):
+        calls.append(argv)
+        return 0
+
+    monkeypatch.setattr(cal.subprocess, "call", fake_call)
+    return config, calibration, calls
+
+
+def test_main_writes_the_ldr_band_and_deploys(monkeypatch, tmp_path, capsys):
+    config, calibration, calls = _stub_board(monkeypatch, tmp_path)
+    assert cal.main([]) == 0
+    out = capsys.readouterr().out
+    assert "threshold=24000 hyst=8000" in out
+    assert "banda LDR sensor=1 desde=24000 hasta=32000" in out
+    assert "calibrado" in out
+    doc = json.loads(config.read_text())
+    cond = [c for c in doc["rooms"][0]["auto"]["require"] if c["sensor_id"] == 1][0]
+    assert (cond["threshold"], cond["hyst"]) == (24000, 8000)
+    keys = [line.split("=", 1)[0] for line in calibration.read_text().splitlines()]
+    assert keys == [
+        "fecha", "variante", "placa", "a0_raw", "a0_divisor", "variante_ldr",
+        "dark_off", "dark_on", "bright", "threshold", "hyst",
+    ]
+    assert len(calls) == 1 and calls[0][-1] == "deploy"
+
+
+def test_main_dry_run_writes_nothing_and_never_deploys(monkeypatch, tmp_path, capsys):
+    config, calibration, calls = _stub_board(monkeypatch, tmp_path)
+    before = config.read_bytes()
+    assert cal.main(["--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "dry-run: nada escrito" in out
+    assert "threshold=24000 hyst=8000" in out
+    assert config.read_bytes() == before
+    assert not calibration.exists()
+    assert calls == []

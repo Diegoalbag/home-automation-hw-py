@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Calibración de la LDR y prueba del módulo IR de obstáculos en la placa ESP8266 (Plan 01-06).
+"""Calibración de la LDR en la placa ESP8266 (Plan 01-06, DEC-12).
 
 Orden, con la placa conectada por USB:
   0. prueba segura de A0 con un divisor de prueba (decide la variante de cableado de la LDR);
-  1. LDR tapada con la luz apagada y encendida, y destapada -> umbral e histéresis;
-  2. mano dentro y fuera frente al módulo IR (comprobación; un desajuste es solo un aviso).
-Las funciones puras (a0_has_divider, ldr_threshold, hand_straddles, apply_ldr) no tocan la placa (D-11).
+  1. LDR tapada con la luz apagada y encendida, y destapada -> umbral e histéresis.
+Las funciones puras (a0_has_divider, ldr_threshold, apply_ldr) no tocan la placa (D-11).
 Las lecturas de la placa usan mpremote_base() de tools/device.py y las constantes de firmware/pins.py.
 """
 import argparse
@@ -69,11 +68,6 @@ def ldr_threshold(dark_off, dark_on, bright):
     if threshold + hyst >= bright or dark_on >= threshold + hyst:
         raise CalibrationError(4)
     return threshold, hyst
-
-
-def hand_straddles(inside, outside):
-    """True si el módulo IR ve la mano dentro (1) y no la ve fuera (0)."""
-    return int(round(inside)) == 1 and int(round(outside)) == 0
 
 
 def _adc_sensor(config):
@@ -164,16 +158,6 @@ def read_ldr(n, light_on, active_high=True, port=None):
     return _run_board(code, port)
 
 
-def read_obst(n, port=None):
-    """n lecturas del módulo IR por el mismo driver del firmware: Digital(IR_OBST, invert=True), 1 = obstáculo."""
-    pins = load_pins()
-    code = (
-        "import drivers, time;d=drivers.Digital(%d, invert=True);"
-        "print([(d.read(1000000),time.sleep_ms(50))[0] for _ in range(%d)])" % (int(pins.IR_OBST), int(n))
-    )
-    return _run_board(code, port)
-
-
 def _median(xs):
     return statistics.median(xs)
 
@@ -186,7 +170,7 @@ def _wait(prompt):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Calibra la LDR y comprueba el módulo IR de obstáculos (Plan 01-06).")
+    ap = argparse.ArgumentParser(description="Calibra la LDR (Plan 01-06).")
     ap.add_argument("--dry-run", action="store_true", help="mostrar los resultados sin escribir ni desplegar")
     ap.add_argument("--port", help="puerto serie (o variable MPREMOTE_PORT)")
     args = ap.parse_args(argv)
@@ -223,16 +207,6 @@ def main(argv=None):
         print(e.message, file=sys.stderr)
         return e.code
 
-    _wait("Paso 3. Pon la mano dentro de la sala, frente al módulo IR de obstáculos, y pulsa Enter")
-    inside = int(round(_median(read_obst(10, args.port))))
-    _wait("Paso 4. Saca la mano y pulsa Enter")
-    outside = int(round(_median(read_obst(10, args.port))))
-    obst_ok = hand_straddles(inside, outside)
-    print("módulo IR: con la mano=%d, sin la mano=%d" % (inside, outside))
-    if not obst_ok:
-        print("AVISO: el módulo IR no distingue la mano (esperado 1 dentro y 0 fuera): gira el potenciómetro de "
-              "distancia del módulo y repite; no es un fallo de la calibración.")
-
     print("threshold=%d hyst=%d" % (threshold, hyst))
     print("banda LDR sensor=%d desde=%d hasta=%d" % (adc_id, threshold, threshold + hyst))
 
@@ -256,9 +230,6 @@ def main(argv=None):
         "bright=%d" % bright,
         "threshold=%d" % threshold,
         "hyst=%d" % hyst,
-        "obst_inside=%d" % inside,
-        "obst_outside=%d" % outside,
-        "obstaculo_ok=%s" % ("si" if obst_ok else "no"),
     ]
     CALIBRATION_TXT.write_text("\n".join(lines) + "\n")
     print("calibrado")

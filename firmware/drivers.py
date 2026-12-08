@@ -24,10 +24,10 @@ class Adc:
 
 
 class Digital:
-    """Digital input for the PIR and the IR obstacle module.
+    """Digital input for the PIR.
 
-    invert=True is for active-low outputs such as the LM393 module (OUT low = obstacle), so 1.0 always
-    means detected (DEC-11). Reads 0.0 during the warm-up window (D-04).
+    invert=True is for active-low outputs, so 1.0 always means detected (added by DEC-11, kept by
+    DEC-12, unused by the current config). Reads 0.0 during the warm-up window (D-04).
     """
 
     def __init__(self, pin, warmup_s=0, invert=False, **_):

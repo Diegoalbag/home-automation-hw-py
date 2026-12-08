@@ -63,33 +63,30 @@ def _cfg_inputs():
     room = load_sala_config()["rooms"][0]
     a = room["auto"]
     req = a["require"][0]
-    obst_c = a["trigger"][0]
-    pir_c = a["trigger"][1]
-    active, inactive = _active_inactive(obst_c)
+    trig = a["trigger"][0]
+    active, inactive = _active_inactive(trig)
     return {
         "room": room,
         "dark": req["threshold"] - 1,
         "bright": req["threshold"] + req["hyst"] + 1,
-        "obst": active,
-        "clear": inactive,
+        "motion": active,
+        "still": inactive,
         "ldr_id": req["sensor_id"],
-        "obst_id": obst_c["sensor_id"],
-        "pir_id": pir_c["sensor_id"],
-        "pir_on": pir_c["threshold"],
+        "pir_id": trig["sensor_id"],
         "hold_ms": a["hold_s"] * 1000,
     }
 
 
-def _vals(ci, ldr, obst, pir):
-    return {ci["ldr_id"]: ldr, ci["obst_id"]: obst, ci["pir_id"]: pir}
+def _vals(ci, ldr, pir):
+    return {ci["ldr_id"]: ldr, ci["pir_id"]: pir}
 
 
-def test_dark_and_obstacle_turns_on_then_hold_then_off():
+def test_dark_and_motion_turns_on_then_hold_then_off():
     ci = _cfg_inputs()
     room = ci["room"]
     st = engine.new_state()
-    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["obst"], 0), st, 0) == (True, engine.R_TRIGGER)
-    away = _vals(ci, ci["dark"], ci["clear"], 0)
+    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["motion"]), st, 0) == (True, engine.R_TRIGGER)
+    away = _vals(ci, ci["dark"], ci["still"])
     assert engine.evaluate(room, away, st, 1000) == (True, engine.R_HOLD)
     assert engine.evaluate(room, away, st, ci["hold_ms"] - 1) == (True, engine.R_HOLD)
     assert engine.evaluate(room, away, st, ci["hold_ms"]) == (False, engine.R_IDLE)
@@ -156,13 +153,6 @@ def test_default_mode_without_auto():
     assert engine.evaluate(room, {}, st, 0) == (True, engine.R_DEFAULT)
     room = {"mode": "auto", "default_on": False}
     assert engine.evaluate(room, {}, st, 10) == (False, engine.R_DEFAULT)
-
-
-def test_pir_alone_triggers():
-    ci = _cfg_inputs()
-    st = engine.new_state()
-    vals = _vals(ci, ci["dark"], ci["clear"], ci["pir_on"])
-    assert engine.evaluate(ci["room"], vals, st, 0) == (True, engine.R_TRIGGER)
 
 
 def test_threshold_boundary_lt():
@@ -257,17 +247,17 @@ def test_sala_config_default_rule():
     ci = _cfg_inputs()
     room = ci["room"]
     a = room["auto"]
-    assert len(a["require"]) == 1 and len(a["trigger"]) == 2
+    assert len(a["require"]) == 1 and len(a["trigger"]) == 1
     assert a["hold_s"] > 0 and a["min_on_s"] >= 0 and a["min_off_s"] >= 0
-    # Bright light keeps it OFF even with an obstacle.
+    # Bright light keeps it OFF even with motion.
     st = engine.new_state()
-    assert engine.evaluate(room, _vals(ci, ci["bright"], ci["obst"], 0), st, 0) == (False, engine.R_IDLE)
-    # Dark with no obstacle and no PIR keeps it OFF.
-    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["clear"], 0), st, 100) == (False, engine.R_IDLE)
-    # Dark plus an obstacle turns it ON; going bright releases it once min_on_s has passed.
-    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["obst"], 0), st, 200) == (True, engine.R_TRIGGER)
+    assert engine.evaluate(room, _vals(ci, ci["bright"], ci["motion"]), st, 0) == (False, engine.R_IDLE)
+    # Dark with no motion keeps it OFF.
+    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["still"]), st, 100) == (False, engine.R_IDLE)
+    # Dark plus motion turns it ON; going bright releases it once min_on_s has passed.
+    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["motion"]), st, 200) == (True, engine.R_TRIGGER)
     later = 200 + a["min_on_s"] * 1000
-    assert engine.evaluate(room, _vals(ci, ci["bright"], ci["obst"], 0), st, later) == (False, engine.R_IDLE)
+    assert engine.evaluate(room, _vals(ci, ci["bright"], ci["motion"]), st, later) == (False, engine.R_IDLE)
 
 
 def test_reason_code_values():

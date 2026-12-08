@@ -11,7 +11,10 @@
       "pin": 0,
       "poll_ms": 200,
       "deadband": 500,
-      "params": {"oversample": 16, "smooth": 8}
+      "params": {
+        "oversample": 16,
+        "smooth": 8
+      }
     },
     {
       "id": 2,
@@ -22,35 +25,39 @@
       "pin": 13,
       "poll_ms": 100,
       "deadband": 0,
-      "params": {"warmup_s": 60, "smooth": 1}
-    },
-    {
-      "id": 3,
-      "room_id": 1,
-      "name": "Obstáculo",
-      "unit": null,
-      "driver": "digital",
-      "pin": 14,
-      "poll_ms": 100,
-      "deadband": 0,
-      "params": {"invert": true, "smooth": 1}
+      "params": {
+        "warmup_s": 60,
+        "smooth": 1
+      }
     }
   ],
   "rooms": [
     {
       "id": 1,
       "name": "Sala",
-      "light": {"pin": 5, "active_high": true},
+      "light": {
+        "pin": 5,
+        "active_high": true
+      },
       "mode": "auto",
       "manual_on": false,
       "default_on": false,
       "auto": {
         "require": [
-          {"sensor_id": 1, "op": "<", "threshold": 16000, "hyst": 4000}
+          {
+            "sensor_id": 1,
+            "op": "<",
+            "threshold": 14677,
+            "hyst": 3490
+          }
         ],
         "trigger": [
-          {"sensor_id": 3, "op": "==", "threshold": 1, "hyst": 0},
-          {"sensor_id": 2, "op": "==", "threshold": 1, "hyst": 0}
+          {
+            "sensor_id": 2,
+            "op": "==",
+            "threshold": 1,
+            "hyst": 0
+          }
         ],
         "hold_s": 25,
         "min_on_s": 3,
