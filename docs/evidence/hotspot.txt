@@ -1,0 +1,154 @@
+fecha=2026-12-08T13:46:50Z
+red=hotspot-del-telefono (2.4 GHz, WPA2; la laptop y la placa en el hotspot real, sin SSID ni clave en este archivo)
+Firewall is disabled. (State = 0)
+firewall_elegido_por_el_usuario=apagado (State = 0); sin regla de app que comprobar
+laptop_ip=10.243.121.49
+=== arranques ===
+WARNING:  SECRET_KEY no está definido o es corto: las sesiones terminan al reiniciar el servidor
+INFO:     Started server process [99560]
+INFO:     Waiting for application startup.
+INFO:     Casa Domótica escuchando en http://10.243.121.49:8000
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     10.243.121.146:8664 - "GET /ping?dev=casa-sala&up=12844 HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=12995 diag={"ticks":105,"max_gap_ms":1072,"net_ok":0,"net_fail":4,"hc_fails":54,"mem_free":11904}
+INFO:     10.243.121.146:19246 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=14212 diag={"ticks":116,"max_gap_ms":120,"net_ok":1,"net_fail":4,"hc_fails":60,"mem_free":9216}
+INFO:     10.243.121.146:20505 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     10.243.121.146:29129 - "GET /ping?dev=casa-sala&up=535 HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=641 diag={"ticks":6,"max_gap_ms":136,"net_ok":0,"net_fail":0,"hc_fails":3,"mem_free":10736}
+INFO:     10.243.121.146:31824 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     10.243.121.146:28174 - "GET /ping?dev=casa-sala&up=1037 HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=1296 diag={"ticks":12,"max_gap_ms":123,"net_ok":0,"net_fail":0,"hc_fails":6,"mem_free":12464}
+INFO:     10.243.121.146:30055 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=2554 diag={"ticks":23,"max_gap_ms":123,"net_ok":1,"net_fail":0,"hc_fails":12,"mem_free":9264}
+INFO:     10.243.121.146:7689 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=3685 diag={"ticks":33,"max_gap_ms":121,"net_ok":2,"net_fail":0,"hc_fails":17,"mem_free":9296}
+INFO:     10.243.121.146:21796 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=4842 diag={"ticks":43,"max_gap_ms":122,"net_ok":3,"net_fail":0,"hc_fails":22,"mem_free":9296}
+INFO:     10.243.121.146:5316 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=5977 diag={"ticks":53,"max_gap_ms":126,"net_ok":4,"net_fail":0,"hc_fails":27,"mem_free":9104}
+INFO:     10.243.121.146:8650 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=7108 diag={"ticks":63,"max_gap_ms":121,"net_ok":5,"net_fail":0,"hc_fails":32,"mem_free":9248}
+INFO:     10.243.121.146:21740 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=8236 diag={"ticks":73,"max_gap_ms":123,"net_ok":6,"net_fail":0,"hc_fails":37,"mem_free":9248}
+INFO:     10.243.121.146:10617 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=9380 diag={"ticks":83,"max_gap_ms":122,"net_ok":7,"net_fail":0,"hc_fails":42,"mem_free":9248}
+INFO:     10.243.121.146:10490 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=10534 diag={"ticks":93,"max_gap_ms":122,"net_ok":8,"net_fail":0,"hc_fails":47,"mem_free":9056}
+INFO:     10.243.121.146:1541 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=11744 diag={"ticks":104,"max_gap_ms":126,"net_ok":9,"net_fail":0,"hc_fails":52,"mem_free":9296}
+INFO:     10.243.121.146:30648 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=12882 diag={"ticks":114,"max_gap_ms":121,"net_ok":10,"net_fail":0,"hc_fails":57,"mem_free":9296}
+INFO:     10.243.121.146:10959 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=14011 diag={"ticks":124,"max_gap_ms":127,"net_ok":11,"net_fail":0,"hc_fails":62,"mem_free":9296}
+INFO:     10.243.121.146:24419 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     10.243.121.146:13735 - "GET /ping?dev=casa-sala&up=3298 HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=3564 diag={"ticks":32,"max_gap_ms":123,"net_ok":0,"net_fail":0,"hc_fails":16,"mem_free":12112}
+INFO:     10.243.121.146:26970 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=4729 diag={"ticks":42,"max_gap_ms":124,"net_ok":1,"net_fail":0,"hc_fails":21,"mem_free":9312}
+INFO:     10.243.121.146:3116 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=5883 diag={"ticks":52,"max_gap_ms":126,"net_ok":2,"net_fail":0,"hc_fails":26,"mem_free":9152}
+INFO:     10.243.121.146:8844 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=7039 diag={"ticks":62,"max_gap_ms":125,"net_ok":3,"net_fail":0,"hc_fails":31,"mem_free":9296}
+INFO:     10.243.121.146:1694 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=8185 diag={"ticks":72,"max_gap_ms":124,"net_ok":4,"net_fail":0,"hc_fails":36,"mem_free":9296}
+INFO:     10.243.121.146:3092 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=9356 diag={"ticks":82,"max_gap_ms":123,"net_ok":5,"net_fail":0,"hc_fails":41,"mem_free":9296}
+INFO:     10.243.121.146:26760 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=10521 diag={"ticks":92,"max_gap_ms":124,"net_ok":6,"net_fail":0,"hc_fails":46,"mem_free":9104}
+INFO:     10.243.121.146:25263 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=11740 diag={"ticks":103,"max_gap_ms":122,"net_ok":7,"net_fail":0,"hc_fails":52,"mem_free":9248}
+INFO:     10.243.121.146:5430 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=12897 diag={"ticks":113,"max_gap_ms":121,"net_ok":8,"net_fail":0,"hc_fails":57,"mem_free":9248}
+INFO:     10.243.121.146:16006 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=14145 diag={"ticks":124,"max_gap_ms":121,"net_ok":9,"net_fail":0,"hc_fails":62,"mem_free":9296}
+INFO:     10.243.121.146:11625 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=15296 diag={"ticks":134,"max_gap_ms":124,"net_ok":10,"net_fail":0,"hc_fails":67,"mem_free":9104}
+INFO:     10.243.121.146:17649 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=16580 diag={"ticks":145,"max_gap_ms":121,"net_ok":11,"net_fail":0,"hc_fails":73,"mem_free":9248}
+INFO:     10.243.121.146:5963 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=17731 diag={"ticks":155,"max_gap_ms":121,"net_ok":12,"net_fail":0,"hc_fails":78,"mem_free":9296}
+INFO:     10.243.121.146:23640 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=18888 diag={"ticks":165,"max_gap_ms":120,"net_ok":13,"net_fail":0,"hc_fails":83,"mem_free":9296}
+INFO:     10.243.121.146:9370 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=20041 diag={"ticks":175,"max_gap_ms":123,"net_ok":14,"net_fail":0,"hc_fails":88,"mem_free":9296}
+INFO:     10.243.121.146:24068 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=21178 diag={"ticks":185,"max_gap_ms":123,"net_ok":15,"net_fail":0,"hc_fails":93,"mem_free":9104}
+INFO:     10.243.121.146:6162 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=22316 diag={"ticks":195,"max_gap_ms":122,"net_ok":16,"net_fail":0,"hc_fails":98,"mem_free":9296}
+INFO:     10.243.121.146:31022 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=23573 diag={"ticks":206,"max_gap_ms":119,"net_ok":17,"net_fail":0,"hc_fails":104,"mem_free":9248}
+INFO:     10.243.121.146:6561 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=24714 diag={"ticks":216,"max_gap_ms":120,"net_ok":18,"net_fail":0,"hc_fails":109,"mem_free":9248}
+INFO:     10.243.121.146:13500 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=25860 diag={"ticks":226,"max_gap_ms":120,"net_ok":19,"net_fail":0,"hc_fails":114,"mem_free":9056}
+INFO:     10.243.121.146:1104 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=27000 diag={"ticks":236,"max_gap_ms":120,"net_ok":20,"net_fail":0,"hc_fails":119,"mem_free":9248}
+INFO:     10.243.121.146:7416 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     10.243.121.146:6864 - "GET /ping?dev=casa-sala&up=536 HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=741 diag={"ticks":7,"max_gap_ms":138,"net_ok":0,"net_fail":0,"hc_fails":4,"mem_free":10720}
+INFO:     10.243.121.146:2840 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=1893 diag={"ticks":17,"max_gap_ms":121,"net_ok":1,"net_fail":0,"hc_fails":9,"mem_free":9264}
+INFO:     10.243.121.146:14680 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=3029 diag={"ticks":27,"max_gap_ms":121,"net_ok":2,"net_fail":0,"hc_fails":14,"mem_free":9296}
+INFO:     10.243.121.146:6083 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=4203 diag={"ticks":37,"max_gap_ms":123,"net_ok":3,"net_fail":0,"hc_fails":19,"mem_free":9296}
+INFO:     10.243.121.146:7698 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=5380 diag={"ticks":47,"max_gap_ms":121,"net_ok":4,"net_fail":0,"hc_fails":24,"mem_free":9152}
+INFO:     10.243.121.146:20147 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=6527 diag={"ticks":57,"max_gap_ms":123,"net_ok":5,"net_fail":0,"hc_fails":29,"mem_free":9296}
+INFO:     10.243.121.146:23067 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=7677 diag={"ticks":67,"max_gap_ms":122,"net_ok":6,"net_fail":0,"hc_fails":34,"mem_free":9296}
+INFO:     10.243.121.146:31898 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=8825 diag={"ticks":77,"max_gap_ms":121,"net_ok":7,"net_fail":0,"hc_fails":39,"mem_free":9296}
+INFO:     10.243.121.146:15076 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=9981 diag={"ticks":87,"max_gap_ms":120,"net_ok":8,"net_fail":0,"hc_fails":44,"mem_free":9296}
+INFO:     10.243.121.146:10940 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=11205 diag={"ticks":98,"max_gap_ms":120,"net_ok":9,"net_fail":0,"hc_fails":50,"mem_free":9248}
+INFO:     10.243.121.146:7574 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=12341 diag={"ticks":108,"max_gap_ms":119,"net_ok":10,"net_fail":0,"hc_fails":55,"mem_free":9248}
+INFO:     10.243.121.146:4041 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=13519 diag={"ticks":118,"max_gap_ms":120,"net_ok":11,"net_fail":0,"hc_fails":60,"mem_free":9248}
+INFO:     10.243.121.146:5951 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=14743 diag={"ticks":129,"max_gap_ms":119,"net_ok":12,"net_fail":0,"hc_fails":65,"mem_free":9296}
+INFO:     10.243.121.146:6127 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=15898 diag={"ticks":139,"max_gap_ms":121,"net_ok":13,"net_fail":0,"hc_fails":70,"mem_free":9104}
+INFO:     10.243.121.146:7400 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=17058 diag={"ticks":149,"max_gap_ms":124,"net_ok":14,"net_fail":0,"hc_fails":75,"mem_free":9296}
+INFO:     10.243.121.146:23153 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=18209 diag={"ticks":159,"max_gap_ms":121,"net_ok":15,"net_fail":0,"hc_fails":80,"mem_free":9296}
+INFO:     10.243.121.146:5486 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=19364 diag={"ticks":169,"max_gap_ms":121,"net_ok":16,"net_fail":0,"hc_fails":85,"mem_free":9296}
+INFO:     10.243.121.146:6336 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=20522 diag={"ticks":179,"max_gap_ms":122,"net_ok":17,"net_fail":0,"hc_fails":90,"mem_free":9104}
+INFO:     10.243.121.146:29912 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=21682 diag={"ticks":189,"max_gap_ms":123,"net_ok":18,"net_fail":0,"hc_fails":95,"mem_free":9296}
+INFO:     10.243.121.146:27347 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=22864 diag={"ticks":199,"max_gap_ms":120,"net_ok":19,"net_fail":0,"hc_fails":100,"mem_free":9296}
+INFO:     10.243.121.146:20857 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=24030 diag={"ticks":210,"max_gap_ms":119,"net_ok":20,"net_fail":0,"hc_fails":106,"mem_free":9248}
+INFO:     10.243.121.146:3418 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=25164 diag={"ticks":220,"max_gap_ms":119,"net_ok":21,"net_fail":0,"hc_fails":111,"mem_free":9248}
+INFO:     10.243.121.146:1504 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=26304 diag={"ticks":230,"max_gap_ms":119,"net_ok":22,"net_fail":0,"hc_fails":116,"mem_free":9248}
+INFO:     10.243.121.146:27169 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=27507 diag={"ticks":240,"max_gap_ms":119,"net_ok":23,"net_fail":0,"hc_fails":121,"mem_free":9248}
+INFO:     10.243.121.146:17887 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=28673 diag={"ticks":250,"max_gap_ms":123,"net_ok":24,"net_fail":0,"hc_fails":126,"mem_free":9296}
+INFO:     10.243.121.146:15170 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=29817 diag={"ticks":260,"max_gap_ms":123,"net_ok":25,"net_fail":0,"hc_fails":131,"mem_free":9296}
+INFO:     10.243.121.146:16057 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=31043 diag={"ticks":271,"max_gap_ms":125,"net_ok":26,"net_fail":0,"hc_fails":137,"mem_free":9056}
+INFO:     10.243.121.146:31491 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=32171 diag={"ticks":281,"max_gap_ms":121,"net_ok":27,"net_fail":0,"hc_fails":142,"mem_free":9248}
+INFO:     10.243.121.146:13850 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=33302 diag={"ticks":291,"max_gap_ms":121,"net_ok":28,"net_fail":0,"hc_fails":147,"mem_free":9248}
+INFO:     10.243.121.146:23628 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [99560]
+=== alcance ===
+device_ip=10.243.121.146
+device_ping_200=5
