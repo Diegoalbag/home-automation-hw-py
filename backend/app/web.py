@@ -52,11 +52,11 @@ def build_view(session, now=None):
         if s["value"] is not None and s["unit"] and s["unit"] != "raw":
             text += " " + s["unit"]
         s["value_text"] = text
-    # The twilight sensor is the subject of a room's `<` require rule: read it from the rule.
+    # The twilight sensor is the subject of a room's `<` rule (require or trigger): read it from the rule.
     twilight = {}
     for r in view["rooms"]:
         for rule in r["rules"]:
-            if rule["role"] == "require" and rule["op"] == "<":
+            if rule["op"] == "<":
                 twilight.setdefault(rule["sensor_id"], rule)
     for s in view["sensors"]:
         rule = twilight.get(s["id"])

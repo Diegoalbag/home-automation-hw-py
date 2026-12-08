@@ -150,7 +150,7 @@ def test_seed_sala(seeded, config):
     assert drivers == {"adc", "digital"}
     assert s.get(Sensor, 3) is None
     rules = s.scalars(select(Rule).order_by(Rule.role, Rule.position)).all()
-    assert [(r.role, r.position) for r in rules] == [("require", 0), ("trigger", 0)]
+    assert [(r.role, r.position) for r in rules] == [("trigger", 0), ("trigger", 1)]
     settings = {x.key: x.value for x in s.scalars(select(Setting))}
     assert settings["config_version"] == "1"
     assert settings["sync_ms"] == "1000"

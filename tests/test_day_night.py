@@ -1,4 +1,4 @@
-"""Día / Noche badge for the twilight sensor (the subject of a room's `<` require rule).
+"""Día / Noche badge for the twilight sensor (the subject of a room's `<` rule).
 
 The threshold and hysteresis are always read from the seeded rule, never hardcoded.
 """
@@ -51,7 +51,7 @@ def test_hysteresis_may_be_missing():
 # ------------------------------------------------------------------ view, stream payload, pages
 
 def _lum_rule(session):
-    return session.scalar(select(Rule).where(Rule.role == "require", Rule.op == "<"))
+    return session.scalar(select(Rule).where(Rule.op == "<"))
 
 
 def _set_value(session, sensor_id, value):

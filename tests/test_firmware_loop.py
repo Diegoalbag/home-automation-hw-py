@@ -175,7 +175,7 @@ def levels(cfg):
     """(dark LDR value, motion detected, no motion) derived from the rule."""
     auto = cfg["rooms"][0]["auto"]
     ldr, pir = sensor_ids(cfg)
-    dark = next(c for c in auto["require"] if c["sensor_id"] == ldr)["threshold"] - 1
+    dark = next(c for c in auto["trigger"] if c["sensor_id"] == ldr)["threshold"] - 1
     on = float(next(c for c in auto["trigger"] if c["sensor_id"] == pir)["threshold"])
     off = 0.0
     return dark, on, off
@@ -335,7 +335,8 @@ def test_hold_then_off_on_fake_hardware(fw):
     cfg["rooms"][0]["auto"]["hold_s"] = 0.3
     cfg["rooms"][0]["auto"]["min_on_s"] = 0
     dark, on, off = levels(cfg)
-    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, on)
+    # Bright room: movement alone drives the light (night OR movement, DEC-14).
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, bright_value(cfg), on)
     stats = fw.new_stats()
     ldr, pir = sensor_ids(cfg)
 
@@ -352,12 +353,38 @@ def test_hold_then_off_on_fake_hardware(fw):
     assert rooms[0]["reason"] == "auto:idle"
 
 
+def test_dark_alone_holds_then_off_when_uncovered_on_fake_hardware(fw):
+    cfg = sala()
+    cfg["rooms"][0]["auto"]["hold_s"] = 0.3
+    cfg["rooms"][0]["auto"]["min_on_s"] = 0
+    for sensor in cfg["sensors"]:
+        sensor["params"]["smooth"] = 1  # no averaging: the uncovered reading must show at once
+    dark, on, off = levels(cfg)
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, dark, off)  # night, nobody moving
+    stats = fw.new_stats()
+    ldr, pir = sensor_ids(cfg)
+    seen = {}
+
+    async def scenario():
+        await asyncio.sleep(0.6)
+        seen["dark_pin"], seen["dark_reason"] = pin.v, rooms[0]["reason"]
+        drivers[ldr].value = bright_value(cfg)  # the LDR is uncovered
+
+    async def go():
+        await run_for(2.0, fw.control_loop(rooms, sensors, stats), scenario())
+
+    asyncio.run(go())
+    assert seen["dark_pin"] == 1 and seen["dark_reason"] == "auto:trigger"
+    assert pin.v == 0
+    assert rooms[0]["reason"] == "auto:idle"
+
+
 
 # ---------------------------------------------------------------- server config reaches the board (Plan 02-03)
 
 def bright_value(cfg):
-    """An LDR reading above the release value of the require rule, so Auto keeps the light off."""
-    rule = cfg["rooms"][0]["auto"]["require"][0]
+    """An LDR reading above the release value of the LDR rule, so Auto keeps the light off."""
+    rule = cfg["rooms"][0]["auto"]["trigger"][0]
     return rule["threshold"] + rule.get("hyst", 0) + 1
 
 
@@ -407,14 +434,14 @@ def test_threshold_edit_applies_without_reboot(fw, backend_server, db_session):
     cfg = sala()
     dark, on, off = levels(cfg)
     reading = bright_value(cfg)
-    drivers, sensors, rooms, pin = build_fake(fw, cfg, reading, on)  # motion is present
+    drivers, sensors, rooms, pin = build_fake(fw, cfg, reading, off)  # bright, nobody moving
     stats = fw.new_stats()
     dev = device_cfg(backend_server)
     ldr = sensor_ids(cfg)[0]
     seen = {}
 
     def edit():
-        rule = db_session.scalar(select(Rule).where(Rule.room_id == 1, Rule.role == "require", Rule.sensor_id == ldr))
+        rule = db_session.scalar(select(Rule).where(Rule.room_id == 1, Rule.sensor_id == ldr))
         rule.threshold = reading + 1000
         control.bump_config_version(db_session)
         db_session.commit()
@@ -477,7 +504,7 @@ def test_cfgstore_merge_keeps_hardware(fw):
     bad_mode["rooms"][0]["mode"] = "x"
     bad_op = copy.deepcopy(new)
     bad_op["version"] = 7
-    bad_op["rooms"][0]["auto"]["require"][0]["op"] = "!="
+    bad_op["rooms"][0]["auto"]["trigger"][0]["op"] = "!="
     for bad in (bad_version, bad_mode, bad_op, "texto", None, {"version": 8, "rooms": "no"}):
         assert cs.merge(cur, bad) is False
         assert cur == before

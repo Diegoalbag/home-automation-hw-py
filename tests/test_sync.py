@@ -362,7 +362,7 @@ def test_report_validates_against_syncrequest():
 
 def test_sim_values_follow_the_config_thresholds():
     cfg = load_config()
-    thr = cfg["rooms"][0]["auto"]["require"][0]["threshold"]
+    thr = cfg["rooms"][0]["auto"]["trigger"][0]["threshold"]
     low = sim.sim_values(cfg, 0.0, 40.0)
     high = sim.sim_values(cfg, 20.0, 40.0)
     assert set(low) == {1, 2} and set(high) == {1, 2}

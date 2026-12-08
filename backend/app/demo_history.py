@@ -43,11 +43,14 @@ DAY_END_MIN = 19 * 60 + 30  # ... to 19:30, with 30-minute ramps on both sides
 RAMP_MIN = 30
 
 
-def _first_threshold(config, sensor_id, role):
+def _first_threshold(config, sensor_id, role=None):
+    """Threshold of the first condition on this sensor; role None looks in require and trigger."""
+    roles = ("require", "trigger") if role is None else (role,)
     for room in config.get("rooms", []):
-        for c in (room.get("auto") or {}).get(role, []):
-            if c["sensor_id"] == sensor_id:
-                return c["threshold"]
+        for r in roles:
+            for c in (room.get("auto") or {}).get(r, []):
+                if c["sensor_id"] == sensor_id:
+                    return c["threshold"]
     return None
 
 
@@ -69,7 +72,7 @@ def _candidate(sensor, config, t, rng, digital_rank=0):
     evening presence profile, any later digital sensor (none in the current config) a rare 0/1 profile."""
     driver = sensor["driver"]
     if driver == "adc":
-        thr = _first_threshold(config, sensor["id"], "require")
+        thr = _first_threshold(config, sensor["id"])
         thr = 1000 if thr is None else thr
         local = t.astimezone()
         light = _daylight(local.hour * 60 + local.minute + local.second / 60.0)

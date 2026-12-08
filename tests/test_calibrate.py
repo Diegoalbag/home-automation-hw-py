@@ -97,9 +97,9 @@ def test_apply_ldr_changes_only_two_values():
     walk(snapshot, out, [])
     assert sorted(p[-1] for p in changed) == ["hyst", "threshold"]
     for p in changed:
-        cond = out["rooms"][0]["auto"]["require"][p[-2]]
+        cond = out["rooms"][0]["auto"]["trigger"][p[-2]]
         assert cond["sensor_id"] == adc_id
-    cond = [c for c in out["rooms"][0]["auto"]["require"] if c["sensor_id"] == adc_id][0]
+    cond = [c for c in out["rooms"][0]["auto"]["trigger"] if c["sensor_id"] == adc_id][0]
     assert (cond["threshold"], cond["hyst"]) == (24000, 8000)
     with pytest.raises(ValueError):
         cal.apply_ldr({"sensors": [], "rooms": []}, 1, 1)
@@ -114,18 +114,21 @@ def test_engine_follows_calibrated_document():
     pir = digital[0]
     thr, hyst = 24000, 8000
     st = engine.new_state()
-    # oscuro más movimiento: enciende por trigger
-    on, reason = engine.evaluate(room, {ldr: thr - 1, pir: 1}, st, 10_000)
+    # noche O movimiento (DEC-14): oscuro solo enciende por trigger
+    on, reason = engine.evaluate(room, {ldr: thr - 1, pir: 0}, st, 10_000)
     assert (on, reason) == (True, "auto:trigger")
-    # el LED sobre la LDR tapada sube la lectura, pero sigue dentro de la banda: no se suelta
-    on, reason = engine.evaluate(room, {ldr: thr + hyst - 1, pir: 1}, st, 20_000)
-    assert on is True
-    # luz del día (threshold + hyst + 1) y sin movimiento: apaga pasado min_on_s
-    on, reason = engine.evaluate(room, {ldr: thr + hyst + 1, pir: 0}, st, 40_000)
+    # el LED sobre la LDR tapada sube la lectura, pero sigue dentro de la banda: sigue "oscuro"
+    on, reason = engine.evaluate(room, {ldr: thr + hyst - 1, pir: 0}, st, 20_000)
+    assert (on, reason) == (True, "auto:trigger")
+    # luz del día (threshold + hyst + 1) y sin movimiento: tras hold_s y min_on_s apaga
+    hold_ms = room["auto"]["hold_s"] * 1000
+    on, reason = engine.evaluate(room, {ldr: thr + hyst + 1, pir: 0}, st, 20_000 + 1_000)
+    assert (on, reason) == (True, "auto:hold")
+    on, reason = engine.evaluate(room, {ldr: thr + hyst + 1, pir: 0}, st, 20_000 + hold_ms)
     assert on is False
-    # claro y con movimiento: sigue apagada
-    on, _ = engine.evaluate(room, {ldr: thr + hyst + 1, pir: 1}, st, 60_000)
-    assert on is False
+    # claro pero con movimiento: enciende
+    on, reason = engine.evaluate(room, {ldr: thr + hyst + 1, pir: 1}, st, 60_000)
+    assert (on, reason) == (True, "auto:trigger")
 
 
 def test_cli_help_and_board_code_uses_pins():
@@ -175,7 +178,7 @@ def test_main_writes_the_ldr_band_and_deploys(monkeypatch, tmp_path, capsys):
     assert "banda LDR sensor=1 desde=24000 hasta=32000" in out
     assert "calibrado" in out
     doc = json.loads(config.read_text())
-    cond = [c for c in doc["rooms"][0]["auto"]["require"] if c["sensor_id"] == 1][0]
+    cond = [c for c in doc["rooms"][0]["auto"]["trigger"] if c["sensor_id"] == 1][0]
     assert (cond["threshold"], cond["hyst"]) == (24000, 8000)
     keys = [line.split("=", 1)[0] for line in calibration.read_text().splitlines()]
     assert keys == [

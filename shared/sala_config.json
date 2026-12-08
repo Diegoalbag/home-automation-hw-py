@@ -43,15 +43,14 @@
       "manual_on": false,
       "default_on": false,
       "auto": {
-        "require": [
+        "require": [],
+        "trigger": [
           {
             "sensor_id": 1,
             "op": "<",
-            "threshold": 14677,
-            "hyst": 3490
-          }
-        ],
-        "trigger": [
+            "threshold": 14539,
+            "hyst": 1952
+          },
           {
             "sensor_id": 2,
             "op": "==",

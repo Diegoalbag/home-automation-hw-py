@@ -58,6 +58,14 @@ def _neg_text(c, name, value):
     return "%s %s %s umbral %s" % (name.lower(), fmt_num(value), NEG_OP[c["op"]], fmt_num(c["threshold"]))
 
 
+def _trigger_text(c, name, value):
+    """Why a lone trigger fired: a `<`/`<=` condition is darkness (the twilight sensor), the rest
+    reads as that sensor having detected something."""
+    if c["op"] in ("<", "<="):
+        return "está oscuro (%s)" % cond_text(c, name, value, True)
+    return "%s detectado" % name.lower()
+
+
 def reason_text(room, sensors_by_id):
     code = room.get("light_reason")
     if code is None or room.get("light_on") is None:
@@ -83,11 +91,12 @@ def reason_text(room, sensors_by_id):
         for r in triggers:
             c, name, v = info(r)
             if cond(c, v, True):
-                parts.append(cond_text(c, name, v, True))
+                # Any one trigger is enough when nothing is required (night OR movement, DEC-14).
+                parts.append(_trigger_text(c, name, v) if not requires else cond_text(c, name, v, True))
                 break
         return "Auto: " + " y ".join(parts) if parts else "Auto: condiciones cumplidas"
     if code == "auto:hold":
-        return "Auto: encendida %s s tras la última detección" % fmt_num(room.get("hold_s"))
+        return "Auto: encendida %s s tras la última activación" % fmt_num(room.get("hold_s"))
     if code == "auto:idle":
         for r in requires:
             c, name, v = info(r)
@@ -112,7 +121,7 @@ DAY = "Día"
 
 
 def day_night(value, rule, prev=None):
-    """'Noche' / 'Día' for a sensor that is a `<` require condition (the twilight sensor).
+    """'Noche' / 'Día' for a sensor that is a `<` condition of a room rule (the twilight sensor).
 
     Same hysteresis as the engine, by reusing its `cond`: Noche when value < threshold, Día
     when value >= threshold + hysteresis, and inside the band the previous label stays.

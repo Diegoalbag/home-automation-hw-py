@@ -33,18 +33,21 @@ CONFIG_PATH = ROOT / "shared" / "sala_config.json"
 CONTROL_MS = 100
 
 
-def _first_threshold(cfg, sensor_id, role):
+def _first_threshold(cfg, sensor_id, role=None):
+    """Threshold of the first condition on this sensor; role None looks in require and trigger."""
+    roles = ("require", "trigger") if role is None else (role,)
     for room in cfg["rooms"]:
-        for c in (room.get("auto") or {}).get(role, []):
-            if c["sensor_id"] == sensor_id:
-                return c["threshold"]
+        for r in roles:
+            for c in (room.get("auto") or {}).get(r, []):
+                if c["sensor_id"] == sensor_id:
+                    return c["threshold"]
     return None
 
 
 def sim_values(cfg, t_s, period_s):
     """Deterministic readings derived from the config, so calibration never breaks them.
 
-    adc: triangle wave between 0.5x and 1.5x the threshold of the first require condition.
+    adc: triangle wave between 0.5x and 1.5x the threshold of its first condition (require or trigger).
     digital: the k-th digital sensor by id (k = 0, 1, ...) is 1.0 during quarter (k mod 4) of each
       period, else 0.0 (the PIR, the only digital sensor in the current config, takes quarter 0).
     hcsr04: the trigger threshold minus 2 during the second quarter, else params.max_cm.
@@ -55,7 +58,7 @@ def sim_values(cfg, t_s, period_s):
     for s in cfg["sensors"]:
         driver = s["driver"]
         if driver == "adc":
-            thr = _first_threshold(cfg, s["id"], "require")
+            thr = _first_threshold(cfg, s["id"])
             thr = 1000 if thr is None else thr
             tri = 1.0 - abs(2.0 * phase - 1.0)
             values[s["id"]] = thr * (0.5 + tri)

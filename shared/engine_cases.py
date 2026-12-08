@@ -59,20 +59,32 @@ def _active_inactive(c):
     return (t, t - 1 if t >= 1 else t + 1)
 
 
+def _first_cond(auto, op_in):
+    # First condition of the room (require, then trigger) whose op is in op_in.
+    for c in auto["require"] + auto["trigger"]:
+        if c["op"] in op_in:
+            return c
+    return None
+
+
 def _cfg_inputs():
+    # Night OR movement (DEC-14): the LDR ("<") and the PIR ("==") are both triggers, but the
+    # inputs are looked up by op so the cases survive a change of role or of the calibrated numbers.
     room = load_sala_config()["rooms"][0]
     a = room["auto"]
-    req = a["require"][0]
-    trig = a["trigger"][0]
-    active, inactive = _active_inactive(trig)
+    ldr = _first_cond(a, ("<", "<="))
+    pir = _first_cond(a, ("==",))
+    active, inactive = _active_inactive(pir)
     return {
         "room": room,
-        "dark": req["threshold"] - 1,
-        "bright": req["threshold"] + req["hyst"] + 1,
+        "dark": ldr["threshold"] - 1,
+        "bright": ldr["threshold"] + ldr["hyst"] + 1,
+        "band": ldr["threshold"] + 1,  # above the threshold, below threshold + hyst
+        "hyst": ldr["hyst"],
         "motion": active,
         "still": inactive,
-        "ldr_id": req["sensor_id"],
-        "pir_id": trig["sensor_id"],
+        "ldr_id": ldr["sensor_id"],
+        "pir_id": pir["sensor_id"],
         "hold_ms": a["hold_s"] * 1000,
     }
 
@@ -81,15 +93,54 @@ def _vals(ci, ldr, pir):
     return {ci["ldr_id"]: ldr, ci["pir_id"]: pir}
 
 
-def test_dark_and_motion_turns_on_then_hold_then_off():
+def test_dark_alone_turns_on_then_hold_then_off():
     ci = _cfg_inputs()
     room = ci["room"]
     st = engine.new_state()
-    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["motion"]), st, 0) == (True, engine.R_TRIGGER)
-    away = _vals(ci, ci["dark"], ci["still"])
+    # Dark with no movement is enough: the light follows the night.
+    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["still"]), st, 0) == (True, engine.R_TRIGGER)
+    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["still"]), st, 60000) == (True, engine.R_TRIGGER)
+    # Uncovered (bright): held for hold_s after the last dark sample, then off.
+    day = _vals(ci, ci["bright"], ci["still"])
+    assert engine.evaluate(room, day, st, 61000) == (True, engine.R_HOLD)
+    assert engine.evaluate(room, day, st, 60000 + ci["hold_ms"] - 1) == (True, engine.R_HOLD)
+    assert engine.evaluate(room, day, st, 60000 + ci["hold_ms"]) == (False, engine.R_IDLE)
+
+
+def test_motion_alone_in_bright_turns_on_then_hold_then_off():
+    ci = _cfg_inputs()
+    room = ci["room"]
+    st = engine.new_state()
+    assert engine.evaluate(room, _vals(ci, ci["bright"], ci["motion"]), st, 0) == (True, engine.R_TRIGGER)
+    away = _vals(ci, ci["bright"], ci["still"])
     assert engine.evaluate(room, away, st, 1000) == (True, engine.R_HOLD)
     assert engine.evaluate(room, away, st, ci["hold_ms"] - 1) == (True, engine.R_HOLD)
     assert engine.evaluate(room, away, st, ci["hold_ms"]) == (False, engine.R_IDLE)
+
+
+def test_neither_dark_nor_motion_stays_off():
+    ci = _cfg_inputs()
+    st = engine.new_state()
+    away = _vals(ci, ci["bright"], ci["still"])
+    for t in (0, 1000, 60000):
+        assert engine.evaluate(ci["room"], away, st, t) == (False, engine.R_IDLE)
+
+
+def test_dark_trigger_hysteresis_band_keeps_the_previous_state():
+    ci = _cfg_inputs()
+    room = ci["room"]
+    if ci["hyst"] < 2:
+        return
+    band = _vals(ci, ci["band"], ci["still"])
+    # From bright, a value inside the band does not count as dark.
+    st = engine.new_state()
+    assert engine.evaluate(room, _vals(ci, ci["bright"], ci["still"]), st, 0) == (False, engine.R_IDLE)
+    assert engine.evaluate(room, band, st, 100) == (False, engine.R_IDLE)
+    # From dark, the same value still counts as dark (no flicker around the threshold).
+    st = engine.new_state()
+    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["still"]), st, 0) == (True, engine.R_TRIGGER)
+    assert engine.evaluate(room, band, st, 100) == (True, engine.R_TRIGGER)
+    assert engine.evaluate(room, band, st, 200) == (True, engine.R_TRIGGER)
 
 
 def test_hysteresis_band_never_toggles():
@@ -247,17 +298,16 @@ def test_sala_config_default_rule():
     ci = _cfg_inputs()
     room = ci["room"]
     a = room["auto"]
-    assert len(a["require"]) == 1 and len(a["trigger"]) == 1
+    # Night OR movement: nothing required, the LDR and the PIR are the two triggers.
+    assert len(a["require"]) == 0 and len(a["trigger"]) == 2
     assert a["hold_s"] > 0 and a["min_on_s"] >= 0 and a["min_off_s"] >= 0
-    # Bright light keeps it OFF even with motion.
+    # Bright with no motion keeps it OFF.
     st = engine.new_state()
-    assert engine.evaluate(room, _vals(ci, ci["bright"], ci["motion"]), st, 0) == (False, engine.R_IDLE)
-    # Dark with no motion keeps it OFF.
-    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["still"]), st, 100) == (False, engine.R_IDLE)
-    # Dark plus motion turns it ON; going bright releases it once min_on_s has passed.
-    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["motion"]), st, 200) == (True, engine.R_TRIGGER)
-    later = 200 + a["min_on_s"] * 1000
-    assert engine.evaluate(room, _vals(ci, ci["bright"], ci["motion"]), st, later) == (False, engine.R_IDLE)
+    assert engine.evaluate(room, _vals(ci, ci["bright"], ci["still"]), st, 0) == (False, engine.R_IDLE)
+    # Motion alone turns it ON, dark alone keeps it ON, both together too.
+    assert engine.evaluate(room, _vals(ci, ci["bright"], ci["motion"]), st, 100) == (True, engine.R_TRIGGER)
+    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["still"]), st, 200) == (True, engine.R_TRIGGER)
+    assert engine.evaluate(room, _vals(ci, ci["dark"], ci["motion"]), st, 300) == (True, engine.R_TRIGGER)
 
 
 def test_reason_code_values():

@@ -244,10 +244,9 @@ Respuesta con una versión nueva (documento completo):
         "manual_on": false,
         "default_on": false,
         "auto": {
-          "require": [
-            {"sensor_id": 1, "op": "<", "threshold": 16000, "hyst": 4000}
-          ],
+          "require": [],
           "trigger": [
+            {"sensor_id": 1, "op": "<", "threshold": 14539, "hyst": 1952},
             {"sensor_id": 2, "op": "==", "threshold": 1, "hyst": 0}
           ],
           "hold_s": 10,

@@ -78,16 +78,17 @@ def _adc_sensor(config):
 
 
 def apply_ldr(config, threshold, hyst):
-    """Copia del documento con solo threshold y hyst de la condición `require` del sensor adc cambiados."""
+    """Copia del documento con solo threshold y hyst de la condición (`require` o `trigger`) del sensor adc cambiados."""
     out = copy.deepcopy(config)
     sid = _adc_sensor(out)["id"]
     for room in out.get("rooms", []):
-        for c in room.get("auto", {}).get("require", []):
+        auto = room.get("auto", {})
+        for c in auto.get("require", []) + auto.get("trigger", []):
             if c.get("sensor_id") == sid:
                 c["threshold"] = threshold
                 c["hyst"] = hyst
                 return out
-    raise ValueError("falta la condición require del sensor adc %s" % sid)
+    raise ValueError("falta la condición (require o trigger) del sensor adc %s" % sid)
 
 
 # -------------------------------------------------------------- parte de la placa

@@ -34,6 +34,7 @@
   {% endif %}
   <details class="rule-editor"{% if err %} open{% endif %}>
     <summary>Editar regla automática</summary>
+    <p class="rule-help">La luz se enciende de noche o con movimiento: basta con que se cumpla una condición y se mantiene {{ room.hold_s | num_input }} s después de la última.</p>
     {% for rule in room.rules %}
     <form method="post" action="/rooms/{{ room.id }}/rules/{{ rule.id }}" class="rule-form"
           hx-post="/rooms/{{ room.id }}/rules/{{ rule.id }}" hx-target="#room-{{ room.id }}" hx-swap="outerHTML" novalidate>

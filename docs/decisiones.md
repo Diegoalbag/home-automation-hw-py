@@ -140,3 +140,17 @@ Decisiones de diseño del proyecto Casa Domótica. Cada entrada indica fecha, co
   - Los registros de pruebas anteriores conservan lo que se ejecutó en su fecha.
 - **Evidencia:** la corrida de pytest de la tarea rápida 261208-lok y su SUMMARY (versiones de configuración antes y después y `applied_version` de la placa).
 - **Reversibilidad:** reversible (un valor de configuración; se vuelve a 25 desde la app o con otra versión de configuración).
+
+## DEC-14 La luz de la Sala se enciende de noche O con movimiento (antes oscuro Y movimiento)
+
+- **Fecha:** 2026-12-08
+- **Contexto:** con la regla «oscuro Y movimiento» (DEC-12) la luz nunca se encendía de día ni solo por estar oscuro. El usuario pidió que los dos sensores sean independientes: la noche o el movimiento encienden la luz.
+- **Decisión:** la condición de luminosidad (`<` 14539, histéresis 1952, los valores calibrados) pasa de `require` a `trigger`; `require` queda vacío y los disparadores son, en orden, luminosidad (posición 0) y movimiento (posición 1). Con la LDR tapada (Noche) la luz queda encendida mientras siga oscuro y se apaga `hold_s` (10 s, DEC-13) después de destaparla; con movimiento (de día o de noche) se enciende y se apaga 10 s después de que cesa. DEC-12 y DEC-13 conservan lo demás (sensores, retención, `min_on_s`, `min_off_s`).
+- **Consecuencias:**
+  - El motor (`shared/engine.py`) no cambia: un `require` vacío da `req_ok` verdadero y basta cualquier disparador. No hace falta volver a desplegar el firmware.
+  - `shared/engine_cases.py` agrega los casos de oscuridad sola, movimiento solo con luz, ninguno y la histéresis del disparador de oscuridad.
+  - El texto de motivo de la app dice «está oscuro (luminosidad X < umbral Y)» o «movimiento detectado»; la etiqueta Día / Noche busca la regla `<` en `require` o en `trigger`; el editor de regla sigue permitiendo editar umbral e histéresis de la luminosidad y explica la regla.
+  - La base `casa` en marcha se actualiza sin `seed --reset`: la regla de luminosidad pasa a `trigger` (posición 0, movimiento posición 1) y se incrementa `config_version`; la placa recibe la configuración en su siguiente sincronización. El servidor web en marcha necesita reiniciarse para ver los cambios de la app.
+  - Los registros de pruebas anteriores conservan lo que se ejecutó en su fecha.
+- **Evidencia:** la corrida de pytest de la tarea rápida 261208-q09 y su SUMMARY (versiones de configuración antes y después y `applied_version` de la placa).
+- **Reversibilidad:** reversible (mover la regla de luminosidad de nuevo a `require`).
