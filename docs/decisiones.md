@@ -96,3 +96,18 @@ Decisiones de diseño del proyecto Casa Domótica. Cada entrada indica fecha, co
   - Vigilante de desconexión en el proceso del servidor, cada 1 s (`ALERT_WATCHDOG=0` solo lo apaga en las pruebas). Tanto el vigilante como la sincronización bloquean la fila del dispositivo (`SELECT ... FOR UPDATE`) antes de decidir, y el vigilante resuelve también una alerta que ya no corresponde, de modo que una carrera perdida se corrige en el siguiente tick.
 - **Consecuencias:** la historia crece como mucho una fila por sensor cada 10 s más los cambios mayores que la banda muerta. Un servidor caído no vigila: si el dispositivo sigue callado al volver a arrancar, la alerta se abre en el primer tick. La base `casa` existente se actualiza con `--upgrade`; sus sensores conservan `valid_min` y `valid_max` nulos (sin alerta de rango) hasta que se editen.
 - **Reversibilidad:** costly (tres planes de la fase 3 leen `source`, el diagrama entidad-relación y `docs/schema.sql` lo muestran).
+
+## DEC-11 Módulo IR de obstáculos en lugar del HC-SR04
+
+- **Fecha:** 2026-12-08
+- **Contexto:** el kit del usuario no incluye un HC-SR04 (previsto en D-05 y en DEC-07, en D6 y D5), pero sí un módulo IR de obstáculos con comparador LM393 (pines GND, +, OUT y EN).
+- **Decisión:** el sensor 3 pasa a ser «Obstáculo»: driver `digital`, pin 14 (D5), `params` con `invert` verdadero y `smooth` 1. Se alimenta desde 3V3 y no lleva divisor; EN queda sin conectar con el puente puesto. El disparador es `obstáculo == 1` con `hyst` 0 y la regla de la Sala queda «oscuro Y (obstáculo O movimiento)». El driver `Digital` gana el parámetro `invert` (la salida OUT del módulo queda en bajo con un obstáculo, y con `invert` 1.0 significa siempre «detectado»). El driver `Hcsr04` se conserva en `firmware/drivers.py`, sin uso.
+- **Consecuencias:**
+  - D6 (GPIO12) queda libre, así que D2 y D6 son ahora las salidas libres (corrige la consecuencia de DEC-07 de una sola salida libre).
+  - El divisor de 1 kΩ / 2 kΩ ya no hace falta.
+  - La base `casa` se vuelve a sembrar con `seed --reset` y `demo_history --hours 24`; los usuarios deben registrarse de nuevo.
+  - La placa debe recibir el firmware y la configuración nuevos antes de sincronizar con el servidor resembrado: el `Digital` anterior ignora `invert` y leería el obstáculo al revés.
+  - Los registros anteriores (`docs/pruebas` 01-03, 02-02, 03-01 y 03-02) conservan «Distancia» porque documentan lo ejecutado en su fecha.
+  - La distancia de detección se ajusta con el potenciómetro del módulo en la sesión de calibración.
+- **Evidencia:** la corrida de pytest de esta tarea y la tabla regenerada `docs/diseno/pines.md`.
+- **Reversibilidad:** reversible (cambia la configuración y un parámetro de un driver; el driver `Hcsr04` se conserva).

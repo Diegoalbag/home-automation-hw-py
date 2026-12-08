@@ -6,19 +6,18 @@ flowchart LR
     rgnd["GND"]
     c1["Luminosidad: LDR (fotorresistencia) con divisor de tensión"]
     c2["Movimiento: PIR HC-SR501"]
-    c3["Distancia: HC-SR04 (ultrasónico)"]
+    c3["Obstáculo: Módulo IR de obstáculos (LM393)"]
     c4["LED de Sala"]
     c4t["Transistor NPN o MOSFET: 1 kΩ a la base y 100 kΩ a GND"]
     c1 -- "A0 (canal ADC 0)" --> placa
     c2 -- "D7, GPIO 13" --> placa
-    placa -- "TRIG a D6, GPIO 12" --> c3
-    c3 -- "ECHO a D5, GPIO 14 (divisor 1 kΩ / 2 kΩ)" --> placa
+    c3 -- "D5, GPIO 14" --> placa
     placa -- "D1, GPIO 5" --> c4t --> c4
     r3v3 --- c1
     c1 --- rgnd
     rvin --- c2
     c2 --- rgnd
-    rvin --- c3
+    r3v3 --- c3
     c3 --- rgnd
     rvin --- c4
     c4 --- rgnd

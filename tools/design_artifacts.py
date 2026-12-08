@@ -33,10 +33,12 @@ NODEMCU_LABEL = {16: "D0", 5: "D1", 4: "D2", 0: "D3", 2: "D4", 14: "D5", 12: "D6
 
 # The proposed pin map of .planning/phases/01-print-started-and-hotspot-proven/01-RESEARCH.md
 # section 3, used until the pins are written to shared/sala_config.json (plan 01-05):
-# LDR on A0 (ADC channel 0), PIR on GPIO13, HC-SR04 TRIG GPIO12 and ECHO GPIO14, Sala light GPIO5.
+# LDR on A0 (ADC channel 0), PIR on GPIO13, Sala light GPIO5. The IR obstacle module sits on GPIO14
+# (D5) per DEC-11; the HC-SR04 proposal (TRIG GPIO12, ECHO GPIO14) is kept for configs that still use it.
 PROPOSED = {
     "adc": {"pin": 0},
     "digital": {"pin": 13},
+    "ir": {"pin": 14},
     "hcsr04": {"pin": 12, "echo_pin": 14},
     "light": {"pin": 5},
 }
@@ -47,6 +49,7 @@ CONFIRMED_TEXT = "confirmado (shared/sala_config.json)"
 COMPONENT = {
     "adc": "LDR (fotorresistencia) con divisor de tensión",
     "digital": "PIR HC-SR501",
+    "ir": "Módulo IR de obstáculos (LM393)",
     "hcsr04": "HC-SR04 (ultrasónico)",
     "light": "LED de la habitación con transistor",
 }
@@ -82,7 +85,14 @@ def _pin_cell(driver, number, labels):
     return labels.get(number, "—"), "GPIO %d" % number
 
 
-def _row(signal, component, driver, configured, proposed, labels, group):
+def sensor_kind(sensor):
+    """"ir" for a digital sensor whose params.invert is true (the IR obstacle module), else its driver name."""
+    if sensor["driver"] == "digital" and (sensor.get("params") or {}).get("invert"):
+        return "ir"
+    return sensor["driver"]
+
+
+def _row(signal, component, driver, configured, proposed, labels, group, kind=None):
     number = proposed if configured is None else configured
     board, gpio = _pin_cell(driver, number, labels)
     return {
@@ -94,6 +104,7 @@ def _row(signal, component, driver, configured, proposed, labels, group):
         "gpio_number": None if driver == "adc" else number,
         "group": group,
         "driver": driver,
+        "kind": kind or driver,
     }
 
 
@@ -105,15 +116,16 @@ def pin_rows(config, labels):
     rows = []
     for s in sorted(config["sensors"], key=lambda s: s["id"]):
         driver = s["driver"]
-        proposed = PROPOSED.get(driver, {})
+        kind = sensor_kind(s)
+        proposed = PROPOSED.get(kind, {})
         name, group = s["name"], "sensor-%d" % s["id"]
-        component = COMPONENT.get(driver, driver)
+        component = COMPONENT.get(kind, driver)
         if driver == "hcsr04":
             echo = (s.get("params") or {}).get("echo_pin")
             rows.append(_row("%s (TRIG)" % name, component, driver, s.get("pin"), proposed.get("pin", 12), labels, group))
             rows.append(_row("%s (ECHO)" % name, component, driver, echo, proposed.get("echo_pin", 14), labels, group))
         else:
-            rows.append(_row(name, component, driver, s.get("pin"), proposed.get("pin", 0), labels, group))
+            rows.append(_row(name, component, driver, s.get("pin"), proposed.get("pin", 0), labels, group, kind))
     for r in sorted(config["rooms"], key=lambda r: r["id"]):
         light = r.get("light") or {}
         rows.append(
@@ -234,7 +246,7 @@ def connections_mermaid(rows):
         node = nodes[r["group"]]
         if r["signal"].endswith("(ECHO)"):
             continue
-        if r["driver"] == "adc":
+        if r["driver"] == "adc" or r["kind"] == "ir":
             lines.append("    r3v3 --- %s" % node)
         else:
             lines.append("    rvin --- %s" % node)
