@@ -40,15 +40,11 @@ def _with_hcsr04():
 
 
 def _with_pins(**pins):
-    """The real config with chosen pins: ldr, pir, obst, trig, echo, light (None keeps the null).
-
-    digital without params.invert = PIR; digital with params.invert true = IR obstacle module."""
+    """The real config with chosen pins: ldr, pir, trig, echo, light (None keeps the null)."""
     config = _config()
     for s in config["sensors"]:
         if s["driver"] == "adc":
             s["pin"] = pins.get("ldr")
-        elif s["driver"] == "digital" and s.get("params", {}).get("invert"):
-            s["pin"] = pins.get("obst")
         elif s["driver"] == "digital":
             s["pin"] = pins.get("pir")
         elif s["driver"] == "hcsr04":
@@ -97,7 +93,7 @@ def test_entities_are_sorted_by_table_name_and_columns_keep_model_order():
 
 def test_pin_rows_cover_every_sensor_and_light_with_no_empty_cell():
     rows = _rows()
-    assert [r["signal"] for r in rows] == ["Luminosidad", "Movimiento", "Obstáculo", "Luz Sala"]
+    assert [r["signal"] for r in rows] == ["Luminosidad", "Movimiento", "Luz Sala"]
     for r in rows:
         for key in ("signal", "component", "board", "gpio", "status"):
             assert str(r[key]).strip(), (r["signal"], key)
@@ -108,18 +104,16 @@ def test_null_pins_show_the_proposal_and_set_pins_show_confirmed():
     assert all(r["status"] == "propuesto, pendiente de chip-id (plan 01-05)" for r in rows.values())
     assert rows["Luminosidad"]["gpio"] == "A0 (canal ADC 0)" and rows["Luminosidad"]["board"] == "A0"
     assert (rows["Movimiento"]["gpio"], rows["Movimiento"]["board"]) == ("GPIO 13", "D7")
-    assert (rows["Obstáculo"]["gpio"], rows["Obstáculo"]["board"]) == ("GPIO 14", "D5")
-    assert rows["Obstáculo"]["component"] == "Módulo IR de obstáculos (LM393)"
     assert (rows["Luz Sala"]["gpio"], rows["Luz Sala"]["board"]) == ("GPIO 5", "D1")
-    chosen = {r["signal"]: r for r in _rows(_with_pins(ldr=0, pir=4, obst=12, light=16))}
+    chosen = {r["signal"]: r for r in _rows(_with_pins(ldr=0, pir=4, light=16))}
     assert all(r["status"] == "confirmado (shared/sala_config.json)" for r in chosen.values())
     assert chosen["Movimiento"]["gpio"] == "GPIO 4" and chosen["Movimiento"]["board"] == "D2"
-    one_null = {r["signal"]: r for r in _rows(_with_pins(ldr=0, pir=4, obst=None, light=16))}
-    assert one_null["Obstáculo"]["status"].startswith("propuesto") and one_null["Movimiento"]["status"].startswith("confirmado")
+    one_null = {r["signal"]: r for r in _rows(_with_pins(ldr=0, pir=None, light=16))}
+    assert one_null["Movimiento"]["status"].startswith("propuesto") and one_null["Luz Sala"]["status"].startswith("confirmado")
 
 
 def test_two_signals_on_one_gpio_exit_1_naming_both(tmp_path, capsys):
-    bad = _with_pins(pir=13, light=13)
+    bad = _with_pins(pir=5, light=5)
     cfg = tmp_path / "config.json"
     cfg.write_text(json.dumps(bad), encoding="utf-8")
     out = tmp_path / "out"
@@ -127,14 +121,12 @@ def test_two_signals_on_one_gpio_exit_1_naming_both(tmp_path, capsys):
         da.main(["--config", str(cfg), "--out", str(out)])
     assert stop.value.code == 1
     err = capsys.readouterr().err
-    assert "El GPIO 13 está asignado a Movimiento y a Luz Sala" in err
+    assert "El GPIO 5 está asignado a Movimiento y a Luz Sala" in err
     assert not out.exists() or not list(out.iterdir())  # nothing was written
-    with pytest.raises(da.PinConflict, match="El GPIO 13 está asignado a Movimiento y a Obstáculo"):
-        da.pin_rows(_with_pins(pir=13, obst=13, light=5), da.NODEMCU_LABEL)
 
 
 def test_the_adc_channel_is_listed_apart_and_never_collides_with_gpio_0():
-    rows = _rows(_with_pins(ldr=0, pir=0, obst=14, light=5))
+    rows = _rows(_with_pins(ldr=0, pir=0, light=5))
     by = {r["signal"]: r for r in rows}
     assert by["Luminosidad"]["gpio"] == "A0 (canal ADC 0)" and by["Luminosidad"]["gpio_number"] is None
     assert by["Movimiento"]["gpio"] == "GPIO 0"
@@ -146,7 +138,7 @@ def test_rows_are_ordered_by_sensor_id_then_room_id():
     config["rooms"].append({"id": 2, "name": "Cocina", "light": {"pin": 4, "active_high": True}})
     config["rooms"].reverse()
     assert [r["signal"] for r in _rows(config)] == [
-        "Luminosidad", "Movimiento", "Obstáculo", "Luz Sala", "Luz Cocina",
+        "Luminosidad", "Movimiento", "Luz Sala", "Luz Cocina",
     ]
 
 
@@ -161,14 +153,15 @@ def test_labels_come_from_pins_py_read_with_ast_and_never_imported(tmp_path):
     assert labelled["Movimiento"]["board"] == "Q7"
 
 
-def test_the_connection_diagram_has_the_rails_and_the_ir_module_on_3v3():
+def test_the_connection_diagram_has_the_rails_and_the_pir_on_vin():
     text = da.connections_mermaid(_rows())
     assert "flowchart LR" in text and 'r3v3["3V3"]' in text and 'rvin["VIN 5 V"]' in text and 'rgnd["GND"]' in text
     assert "Transistor" in text and "divisor 1 kΩ" not in text
     lines = text.splitlines()
-    ir_node = next(l.split("[")[0].strip() for l in lines if "Módulo IR de obstáculos" in l)
-    assert "    r3v3 --- %s" % ir_node in lines and "    rvin --- %s" % ir_node not in lines
-    assert any("GPIO 14" in l and ir_node in l for l in lines)
+    ldr_node = next(l.split("[")[0].strip() for l in lines if "LDR" in l and "[" in l)
+    pir_node = next(l.split("[")[0].strip() for l in lines if "HC-SR501" in l and "[" in l)
+    assert "    r3v3 --- %s" % ldr_node in lines and "    rvin --- %s" % ldr_node not in lines
+    assert "    rvin --- %s" % pir_node in lines and "    r3v3 --- %s" % pir_node not in lines
     for r in _rows():
         assert r["gpio"] in text.replace("A0 (canal ADC 0)", r["gpio"]) or r["gpio"] in text
 
@@ -176,7 +169,7 @@ def test_the_connection_diagram_has_the_rails_and_the_ir_module_on_3v3():
 def test_an_hcsr04_sensor_still_gets_trig_echo_rows_and_the_divider_note():
     rows = da.pin_rows(_with_hcsr04(), da.NODEMCU_LABEL)
     assert [r["signal"] for r in rows] == [
-        "Luminosidad", "Movimiento", "Obstáculo", "Distancia (TRIG)", "Distancia (ECHO)", "Luz Sala",
+        "Luminosidad", "Movimiento", "Distancia (TRIG)", "Distancia (ECHO)", "Luz Sala",
     ]
     text = da.connections_mermaid(rows)
     assert "divisor 1 kΩ / 2 kΩ" in text
@@ -185,13 +178,13 @@ def test_an_hcsr04_sensor_still_gets_trig_echo_rows_and_the_divider_note():
 def test_the_pin_table_has_the_spanish_columns():
     text = da.pins_markdown(_rows())
     assert "| Señal | Componente | Pin de la placa | GPIO o canal | Estado |" in text
-    assert text.count("\n| ") == 5  # header plus four rows
+    assert text.count("\n| ") == 4  # header plus three rows
 
 
 def test_floor_plan_is_xml_with_every_sensor_and_the_room():
     root = ET.fromstring(da.floor_plan_svg(_config()).encode("utf-8"))
     texts = " ".join("".join(el.itertext()) for el in root.iter())
-    for name in ("Luminosidad", "Movimiento", "Obstáculo", "Sala", "frente abierto", "sin escala"):
+    for name in ("Luminosidad", "Movimiento", "Sala", "frente abierto", "sin escala"):
         assert name in texts
     assert root.tag.endswith("svg")
     hostile = _config()
@@ -332,5 +325,5 @@ def test_the_component_list_marks_what_only_the_builder_knows():
     text = (DISENO / "componentes.md").read_text(encoding="utf-8")
     assert "| Componente | Cantidad | Función | Conexión | Notas |" in text
     assert "[[PENDIENTE: valor usado en la maqueta]]" in text
-    for part in ("ESP8266MOD", "LDR", "HC-SR501", "LM393", "1 kΩ", "100 kΩ", "PostgreSQL 18", "hotspot"):
+    for part in ("ESP8266MOD", "LDR", "HC-SR501", "1 kΩ", "100 kΩ", "PostgreSQL 18", "hotspot"):
         assert part in text, part

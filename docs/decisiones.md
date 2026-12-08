@@ -111,3 +111,19 @@ Decisiones de diseño del proyecto Casa Domótica. Cada entrada indica fecha, co
   - La distancia de detección se ajusta con el potenciómetro del módulo en la sesión de calibración.
 - **Evidencia:** la corrida de pytest de esta tarea y la tabla regenerada `docs/diseno/pines.md`.
 - **Reversibilidad:** reversible (cambia la configuración y un parámetro de un driver; el driver `Hcsr04` se conserva).
+- **Estado:** reemplazada por DEC-12 (2026-12-08).
+
+## DEC-12 Se retira el módulo IR de obstáculos: la Sala queda con LDR y PIR
+
+- **Fecha:** 2026-12-08
+- **Contexto:** el módulo IR de obstáculos de DEC-11 nunca detectó nada: con la mano delante y el potenciómetro girado, la placa leyó 1 en 90 de 90 muestras (según lo informó el usuario), y la calibración de 2026-12-08 registró `obstaculo_ok=no`.
+- **Decisión:** el sensor 3 «Obstáculo» se retira de la configuración, del mapa de pines, de los casos del motor, de la herramienta de calibración y de los documentos de diseño. La Sala conserva Luminosidad (LDR, A0, sensor 1) y Movimiento (PIR, D7 / GPIO13, sensor 2). La regla es «oscuro Y movimiento»: `require` luminosidad < umbral con su histéresis (la banda calibrada no cambia) y el único disparador es movimiento == 1. DEC-11 queda reemplazada. El parámetro `invert` del driver `Digital` y el driver `Hcsr04` se conservan en `firmware/drivers.py`, sin uso.
+- **Consecuencias:**
+  - D5 (GPIO14) y D6 (GPIO12) quedan libres, así que D2, D5 y D6 son las salidas libres.
+  - `tools/calibrate.py` pierde los pasos 3 y 4 y su `calibration.txt` pierde las tres líneas del módulo; `docs/evidence/calibration.txt` del 2026-12-08 las conserva porque registra esa corrida.
+  - La luz solo se enciende con movimiento en la oscuridad, así que tras un arranque en frío la regla espera los 60 s de calentamiento del PIR.
+  - La placa recibe el firmware y la configuración nuevos con `tools/device.py deploy`, sin copiar `device_config.json` (su configuración de red se queda en la placa).
+  - La base `casa` no se vuelve a sembrar con este cambio: hasta un `seed --reset` la app sigue listando «Obstáculo» y puede abrir una alerta de sensor sin datos para él.
+  - Los registros de pruebas anteriores conservan lo que se ejecutó en su fecha.
+- **Evidencia:** la corrida de pytest de esta tarea, la tabla regenerada `docs/diseno/pines.md` y la salida del despliegue registrada en el SUMMARY de la tarea rápida 261208-jvs.
+- **Reversibilidad:** reversible (cambia la configuración y documentos; los drivers se conservan).

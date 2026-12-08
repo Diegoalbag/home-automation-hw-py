@@ -1,7 +1,7 @@
 %% Escrito a mano: flujo del sistema con los nombres reales del código.
 flowchart LR
     subgraph maqueta["Maqueta: ESP8266 con MicroPython"]
-        sensores["Sensores: LDR, PIR HC-SR501, módulo IR de obstáculos"] --> app["firmware/app.py con shared/engine.py"]
+        sensores["Sensores: LDR, PIR HC-SR501"] --> app["firmware/app.py con shared/engine.py"]
         app --> luz["Luz de la Sala"]
         cfgstore["firmware/cfgstore.py: configuración guardada en la placa"] --> app
     end

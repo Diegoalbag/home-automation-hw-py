@@ -89,7 +89,7 @@ Claves de `params`:
 | `smooth` | todos | Tamaño de la ventana del filtro |
 | `median` | `hcsr04` | `true` usa la mediana superior en lugar de la media |
 | `warmup_s` | `digital` | Segundos de calentamiento del PIR |
-| `invert` | `digital` | `true` invierte el nivel leído, para salidas activas en bajo como el módulo IR de obstáculos; así 1 = detectado |
+| `invert` | `digital` | `true` invierte el nivel leído, para salidas activas en bajo; así 1 = detectado (sin uso en la configuración actual) |
 | `echo_pin` | `hcsr04` | GPIO del pin ECHO, o `null` |
 | `timeout_us` | `hcsr04` | Tiempo máximo de espera del eco |
 | `max_cm` | `hcsr04` | Distancia máxima válida |
@@ -174,8 +174,7 @@ Petición:
   "heap_free": 18000,
   "readings": [
     {"sensor_id": 1, "value": 21000, "age_ms": 40},
-    {"sensor_id": 2, "value": 0, "age_ms": 80},
-    {"sensor_id": 3, "value": null, "age_ms": 0}
+    {"sensor_id": 2, "value": 0, "age_ms": 80}
   ],
   "lights": [
     {"room_id": 1, "on": false, "reason": "auto:idle"}
@@ -234,17 +233,6 @@ Respuesta con una versión nueva (documento completo):
         "poll_ms": 100,
         "deadband": 0,
         "params": {"warmup_s": 60, "smooth": 1}
-      },
-      {
-        "id": 3,
-        "room_id": 1,
-        "name": "Obstáculo",
-        "unit": null,
-        "driver": "digital",
-        "pin": null,
-        "poll_ms": 100,
-        "deadband": 0,
-        "params": {"invert": true, "smooth": 1}
       }
     ],
     "rooms": [
@@ -260,7 +248,6 @@ Respuesta con una versión nueva (documento completo):
             {"sensor_id": 1, "op": "<", "threshold": 16000, "hyst": 4000}
           ],
           "trigger": [
-            {"sensor_id": 3, "op": "==", "threshold": 1, "hyst": 0},
             {"sensor_id": 2, "op": "==", "threshold": 1, "hyst": 0}
           ],
           "hold_s": 25,

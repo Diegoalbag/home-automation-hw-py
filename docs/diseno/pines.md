@@ -6,7 +6,6 @@ Tabla generada por `tools/design_artifacts.py` desde `shared/sala_config.json`. 
 |-------|------------|-----------------|--------------|--------|
 | Luminosidad | LDR (fotorresistencia) con divisor de tensión | A0 | A0 (canal ADC 0) | confirmado (shared/sala_config.json) |
 | Movimiento | PIR HC-SR501 | D7 | GPIO 13 | confirmado (shared/sala_config.json) |
-| Obstáculo | Módulo IR de obstáculos (LM393) | D5 | GPIO 14 | confirmado (shared/sala_config.json) |
 | Luz Sala | LED de la habitación con transistor | D1 | GPIO 5 | confirmado (shared/sala_config.json) |
 
 El canal analógico (A0) es un pin aparte de los GPIO: no compite con ellos.
