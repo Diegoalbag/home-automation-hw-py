@@ -5,10 +5,10 @@ current_phase: 3
 current_phase_name: Alerts, History and Reports
 status: executing
 stopped_at: 01-05 complete; next 01-06 breadboard
-last_updated: "2026-12-08T14:07:06.007Z"
+last_updated: "2026-12-08T16:25:47.681Z"
 last_activity: 2026-12-06
 last_activity_desc: Phase 3 execution started
-state_head: 8a27a821e50c34f1b71ba1566ab6023e365870ad
+state_head: 910b2780bc142a3ac280f38fda4e33f55a643e12
 progress:
   total_phases: 4
   completed_phases: 0
@@ -102,6 +102,7 @@ None yet.
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 261116-l52 | Borrador inicial de la documentación formal (16 secciones, .md + .docx) | 2026-11-16 | (sin commit) | [261116-l52-borrador-inicial-de-la-documentacion-for](./quick/261116-l52-borrador-inicial-de-la-documentacion-for/) |
+| 261208-goq | IR obstacle module replaces the missing HC-SR04 (sensor 3 Obstáculo on D5) | 2026-12-08 | 910b278 | [261208-goq-ir-obstacle-sensor](./quick/261208-goq-ir-obstacle-sensor/) |
 
 ## Deferred Items
 
