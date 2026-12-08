@@ -73,6 +73,15 @@ Decisiones de diseño del proyecto Casa Domótica. Cada entrada indica fecha, co
 - **Evidencia:** la ruta del compilador copiada en esta entrada, `docs/evidence/01-04-pytest.txt`, y en el plan 01-05 `chip-id.txt` y `flash.txt`.
 - **Reversibilidad:** costly (mapa de pines, límite de un sensor analógico, imagen y herramienta de compilación).
 
+## DEC-08 Estado del firewall de macOS en la defensa
+
+- **Fecha:** 2026-12-08
+- **Contexto:** MAQ-04 exige que la placa llegue a la laptop por el hotspot «con el firewall permitiéndolo». El firewall de macOS puede bloquear las conexiones entrantes al puerto 8000 de uvicorn, y es posible que vea el `Python.app` del framework y no el enlace simbólico del entorno virtual (RESEARCH, A7).
+- **Decisión:** firewall de macOS **apagado** durante la defensa (`socketfilterfw --getglobalstate` responde `Firewall is disabled. (State = 0)`). Lo eligió el usuario entre las dos opciones del plan (encendido con regla para el Python del entorno virtual, o apagado); no se probó la regla de permiso.
+- **Consecuencias:** antes de la defensa hay que comprobar que el estado sigue en 0 y la laptop debe estar solo en el hotspot del teléfono, una red privada con WPA2. Mientras el firewall esté apagado, cualquier cliente de esa red puede llegar al puerto 8000. Después de la defensa se puede volver a encender (`sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on`). Si hubiera que encenderlo, habría que permitir el Python real del entorno virtual y repetir la prueba de alcance.
+- **Evidencia:** `docs/evidence/hotspot.txt`: estado del firewall, `laptop_ip=`, `device_ip=`, `device_ping_200=` y el registro de uvicorn de los arranques (sección `arranques`).
+- **Reversibilidad:** reversible (un comando con `sudo` cambia el estado).
+
 ## DEC-10 Registro de datos y alertas (Fase 3)
 
 - **Fecha:** 2026-12-02

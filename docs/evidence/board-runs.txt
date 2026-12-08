@@ -1,0 +1,188 @@
+# Capturas reales de la placa ESP8266 en el hotspot del telefono (plan 01-05). El nombre de la red se reemplazo por <ssid>; el resto es la salida sin editar.
+=== casos ===
+engine cases OK
+=== memoria ===
+net try <ssid>
+ctl ticks=46 gap=120 gap_max=125 net_ok=0 net_fail=0 hc_fails=23 mem=11728 memgc=-1 v=1 vals={1: 467.0, 2: 0.0, 3: 200.0}
+net ok <ssid> 10.243.121.146 ap False
+ping ok
+ctl ticks=90 gap=139 gap_max=177 net_ok=4 net_fail=0 hc_fails=46 mem=10736 memgc=13328 v=1 vals={1: 465.0, 2: 0.0, 3: 200.0}
+ctl ticks=134 gap=108 gap_max=177 net_ok=9 net_fail=0 hc_fails=68 mem=12256 memgc=13328 v=1 vals={1: 463.0, 2: 0.0, 3: 200.0}
+ctl ticks=178 gap=120 gap_max=177 net_ok=13 net_fail=0 hc_fails=90 mem=11200 memgc=13328 v=1 vals={1: 462.5, 2: 0.0, 3: 200.0}
+ctl ticks=222 gap=119 gap_max=177 net_ok=17 net_fail=0 hc_fails=113 mem=10720 memgc=13328 v=1 vals={1: 469.0, 2: 0.0, 3: 200.0}
+ctl ticks=266 gap=108 gap_max=177 net_ok=22 net_fail=0 hc_fails=135 mem=12256 memgc=13328 v=1 vals={1: 468.5, 2: 0.0, 3: 200.0}
+ctl ticks=309 gap=107 gap_max=177 net_ok=26 net_fail=0 hc_fails=157 mem=11200 memgc=13328 v=1 vals={1: 460.5, 2: 0.0, 3: 200.0}
+light 1 1 auto:trigger {1: 464.0, 2: 1.0, 3: 200.0}
+ctl ticks=353 gap=105 gap_max=177 net_ok=30 net_fail=0 hc_fails=179 mem=10096 memgc=13328 v=1 vals={1: 473.5, 2: 1.0, 3: 200.0}
+ctl ticks=397 gap=105 gap_max=177 net_ok=35 net_fail=0 hc_fails=201 mem=12640 memgc=13328 v=1 vals={1: 474.5, 2: 1.0, 3: 200.0}
+ctl ticks=440 gap=120 gap_max=177 net_ok=39 net_fail=0 hc_fails=222 mem=11920 memgc=13328 v=1 vals={1: 465.5, 2: 1.0, 3: 200.0}
+ctl ticks=484 gap=107 gap_max=177 net_ok=43 net_fail=0 hc_fails=245 mem=10480 memgc=13328 v=1 vals={1: 463.0, 2: 1.0, 3: 200.0}
+ctl ticks=527 gap=121 gap_max=177 net_ok=48 net_fail=0 hc_fails=266 mem=13024 memgc=13328 v=1 vals={1: 469.5, 2: 1.0, 3: 200.0}
+ctl ticks=571 gap=118 gap_max=177 net_ok=52 net_fail=0 hc_fails=288 mem=11584 memgc=13328 v=1 vals={1: 464.5, 2: 1.0, 3: 200.0}
+ctl ticks=615 gap=119 gap_max=177 net_ok=56 net_fail=0 hc_fails=310 mem=10864 memgc=13328 v=1 vals={1: 457.0, 2: 1.0, 3: 200.0}
+ctl ticks=659 gap=129 gap_max=177 net_ok=60 net_fail=0 hc_fails=332 mem=10768 memgc=13328 v=1 vals={1: 467.0, 2: 1.0, 3: 200.0}
+ctl ticks=703 gap=118 gap_max=177 net_ok=65 net_fail=0 hc_fails=354 mem=12304 memgc=13328 v=1 vals={1: 467.0, 2: 1.0, 3: 200.0}
+ctl ticks=746 gap=108 gap_max=177 net_ok=69 net_fail=0 hc_fails=376 mem=11200 memgc=13328 v=1 vals={1: 464.0, 2: 1.0, 3: 200.0}
+ctl ticks=790 gap=108 gap_max=177 net_ok=73 net_fail=0 hc_fails=398 mem=10096 memgc=13328 v=1 vals={1: 468.0, 2: 1.0, 3: 200.0}
+ctl ticks=834 gap=109 gap_max=177 net_ok=77 net_fail=0 hc_fails=420 mem=9328 memgc=13328 v=1 vals={1: 465.5, 2: 1.0, 3: 200.0}
+ctl ticks=878 gap=107 gap_max=177 net_ok=82 net_fail=0 hc_fails=442 mem=11920 memgc=13328 v=1 vals={1: 465.0, 2: 1.0, 3: 200.0}
+ctl ticks=922 gap=107 gap_max=177 net_ok=86 net_fail=0 hc_fails=464 mem=10816 memgc=13328 v=1 vals={1: 481.0, 2: 1.0, 3: 200.0}
+ctl ticks=966 gap=121 gap_max=177 net_ok=90 net_fail=0 hc_fails=486 mem=10192 memgc=13328 v=1 vals={1: 463.5, 2: 1.0, 3: 200.0}
+ctl ticks=1010 gap=109 gap_max=177 net_ok=95 net_fail=0 hc_fails=509 mem=11920 memgc=13328 v=1 vals={1: 460.5, 2: 1.0, 3: 200.0}
+ctl ticks=1054 gap=108 gap_max=177 net_ok=99 net_fail=0 hc_fails=531 mem=10816 memgc=13328 v=1 vals={1: 461.5, 2: 1.0, 3: 200.0}
+ctl ticks=1097 gap=156 gap_max=177 net_ok=103 net_fail=0 hc_fails=553 mem=10704 memgc=13328 v=1 vals={1: 463.5, 2: 1.0, 3: 200.0}
+ctl ticks=1141 gap=105 gap_max=177 net_ok=108 net_fail=0 hc_fails=575 mem=12640 memgc=13328 v=1 vals={1: 460.0, 2: 1.0, 3: 200.0}
+ctl ticks=1184 gap=121 gap_max=177 net_ok=112 net_fail=0 hc_fails=596 mem=11584 memgc=13328 v=1 vals={1: 468.5, 2: 1.0, 3: 200.0}
+ctl ticks=1228 gap=121 gap_max=177 net_ok=116 net_fail=0 hc_fails=618 mem=10144 memgc=13328 v=1 vals={1: 470.0, 2: 1.0, 3: 200.0}
+ctl ticks=1272 gap=121 gap_max=177 net_ok=121 net_fail=0 hc_fails=640 mem=13024 memgc=13328 v=1 vals={1: 468.5, 2: 1.0, 3: 200.0}
+ctl ticks=1316 gap=109 gap_max=177 net_ok=125 net_fail=0 hc_fails=663 mem=12256 memgc=13328 v=1 vals={1: 466.0, 2: 1.0, 3: 200.0}
+ctl ticks=1360 gap=108 gap_max=177 net_ok=129 net_fail=0 hc_fails=685 mem=10816 memgc=13328 v=1 vals={1: 457.5, 2: 1.0, 3: 200.0}
+ctl ticks=1404 gap=121 gap_max=177 net_ok=133 net_fail=0 hc_fails=707 mem=10560 memgc=13328 v=1 vals={1: 468.5, 2: 1.0, 3: 200.0}
+ctl ticks=1447 gap=118 gap_max=177 net_ok=138 net_fail=0 hc_fails=729 mem=12304 memgc=13328 v=1 vals={1: 467.0, 2: 1.0, 3: 200.0}
+ctl ticks=1490 gap=107 gap_max=177 net_ok=142 net_fail=0 hc_fails=751 mem=11200 memgc=13328 v=1 vals={1: 462.0, 2: 1.0, 3: 200.0}
+ctl ticks=1534 gap=107 gap_max=177 net_ok=146 net_fail=0 hc_fails=773 mem=10096 memgc=13328 v=1 vals={1: 467.0, 2: 1.0, 3: 200.0}
+ctl ticks=1577 gap=105 gap_max=177 net_ok=151 net_fail=0 hc_fails=795 mem=12640 memgc=13328 v=1 vals={1: 471.5, 2: 1.0, 3: 200.0}
+ctl ticks=1621 gap=106 gap_max=177 net_ok=155 net_fail=0 hc_fails=817 mem=11536 memgc=13328 v=1 vals={1: 469.5, 2: 1.0, 3: 200.0}
+ctl ticks=1665 gap=106 gap_max=177 net_ok=159 net_fail=0 hc_fails=839 mem=10480 memgc=13328 v=1 vals={1: 468.0, 2: 1.0, 3: 200.0}
+ctl ticks=1709 gap=106 gap_max=177 net_ok=164 net_fail=0 hc_fails=861 mem=12976 memgc=13328 v=1 vals={1: 470.0, 2: 1.0, 3: 200.0}
+ctl ticks=1753 gap=105 gap_max=177 net_ok=168 net_fail=0 hc_fails=883 mem=11920 memgc=13328 v=1 vals={1: 465.0, 2: 1.0, 3: 200.0}
+ctl ticks=1797 gap=105 gap_max=177 net_ok=172 net_fail=0 hc_fails=905 mem=10816 memgc=13328 v=1 vals={1: 460.5, 2: 1.0, 3: 200.0}
+ctl ticks=1842 gap=121 gap_max=177 net_ok=176 net_fail=0 hc_fails=927 mem=10176 memgc=13328 v=1 vals={1: 464.0, 2: 1.0, 3: 200.0}
+ctl ticks=1886 gap=108 gap_max=177 net_ok=181 net_fail=0 hc_fails=950 mem=12256 memgc=13328 v=1 vals={1: 462.5, 2: 1.0, 3: 200.0}
+ctl ticks=1930 gap=107 gap_max=177 net_ok=185 net_fail=0 hc_fails=972 mem=11200 memgc=13328 v=1 vals={1: 467.0, 2: 1.0, 3: 200.0}
+ctl ticks=1974 gap=111 gap_max=177 net_ok=189 net_fail=0 hc_fails=994 mem=11184 memgc=13328 v=1 vals={1: 462.5, 2: 1.0, 3: 200.0}
+ctl ticks=2018 gap=109 gap_max=177 net_ok=194 net_fail=0 hc_fails=1016 mem=12976 memgc=13328 v=1 vals={1: 470.5, 2: 1.0, 3: 200.0}
+ctl ticks=2061 gap=118 gap_max=177 net_ok=197 net_fail=0 hc_fails=1037 mem=9648 memgc=13328 v=1 vals={1: 460.5, 2: 1.0, 3: 200.0}
+ctl ticks=2105 gap=106 gap_max=177 net_ok=201 net_fail=0 hc_fails=1060 mem=10816 memgc=13328 v=1 vals={1: 467.0, 2: 1.0, 3: 200.0}
+ctl ticks=2149 gap=149 gap_max=177 net_ok=205 net_fail=0 hc_fails=1082 mem=10704 memgc=13328 v=1 vals={1: 465.0, 2: 1.0, 3: 200.0}
+ctl ticks=2193 gap=118 gap_max=177 net_ok=210 net_fail=0 hc_fails=1104 mem=12304 memgc=13328 v=1 vals={1: 468.0, 2: 1.0, 3: 200.0}
+ctl ticks=2237 gap=118 gap_max=177 net_ok=214 net_fail=0 hc_fails=1126 mem=11920 memgc=13328 v=1 vals={1: 461.0, 2: 1.0, 3: 200.0}
+ctl ticks=2282 gap=108 gap_max=177 net_ok=218 net_fail=0 hc_fails=1149 mem=10096 memgc=13328 v=1 vals={1: 470.0, 2: 1.0, 3: 200.0}
+ctl ticks=2326 gap=108 gap_max=177 net_ok=223 net_fail=0 hc_fails=1171 mem=12640 memgc=13328 v=1 vals={1: 468.0, 2: 1.0, 3: 200.0}
+ctl ticks=2371 gap=118 gap_max=177 net_ok=227 net_fail=0 hc_fails=1193 mem=11920 memgc=13328 v=1 vals={1: 465.0, 2: 1.0, 3: 200.0}
+ctl ticks=2415 gap=118 gap_max=177 net_ok=231 net_fail=0 hc_fails=1215 mem=10480 memgc=13328 v=1 vals={1: 460.0, 2: 1.0, 3: 200.0}
+ctl ticks=2459 gap=107 gap_max=177 net_ok=236 net_fail=0 hc_fails=1238 mem=12976 memgc=13328 v=1 vals={1: 466.0, 2: 1.0, 3: 200.0}
+ctl ticks=2503 gap=105 gap_max=177 net_ok=240 net_fail=0 hc_fails=1260 mem=11920 memgc=13328 v=1 vals={1: 463.5, 2: 1.0, 3: 200.0}
+ctl ticks=2547 gap=105 gap_max=177 net_ok=244 net_fail=0 hc_fails=1282 mem=10816 memgc=13328 v=1 vals={1: 461.5, 2: 1.0, 3: 200.0}
+=== rechazado ===
+WARNING:  SECRET_KEY no está definido o es corto: las sesiones terminan al reiniciar el servidor
+INFO:     Started server process [5367]
+INFO:     Waiting for application startup.
+INFO:     Casa Domótica escuchando en http://10.243.121.49:8000
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     sync device=casa-sala v=1 up=46226 diag={"ticks":402,"max_gap_ms":151,"net_ok":21,"net_fail":19,"hc_fails":203,"mem_free":9296}
+INFO:     10.243.121.146:29413 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=47392 diag={"ticks":412,"max_gap_ms":120,"net_ok":22,"net_fail":19,"hc_fails":208,"mem_free":9248}
+INFO:     10.243.121.146:1724 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=48556 diag={"ticks":422,"max_gap_ms":119,"net_ok":23,"net_fail":19,"hc_fails":213,"mem_free":9248}
+INFO:     10.243.121.146:7810 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=49751 diag={"ticks":432,"max_gap_ms":129,"net_ok":24,"net_fail":19,"hc_fails":218,"mem_free":9296}
+INFO:     10.243.121.146:31576 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=50974 diag={"ticks":443,"max_gap_ms":122,"net_ok":25,"net_fail":19,"hc_fails":224,"mem_free":9040}
+INFO:     10.243.121.146:11341 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=52129 diag={"ticks":453,"max_gap_ms":121,"net_ok":26,"net_fail":19,"hc_fails":229,"mem_free":9248}
+INFO:     10.243.121.146:2775 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=53337 diag={"ticks":464,"max_gap_ms":123,"net_ok":27,"net_fail":19,"hc_fails":234,"mem_free":9296}
+INFO:     10.243.121.146:31050 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=54500 diag={"ticks":474,"max_gap_ms":121,"net_ok":28,"net_fail":19,"hc_fails":239,"mem_free":9296}
+INFO:     10.243.121.146:27459 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=55672 diag={"ticks":484,"max_gap_ms":124,"net_ok":29,"net_fail":19,"hc_fails":244,"mem_free":9104}
+INFO:     10.243.121.146:14875 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=56846 diag={"ticks":494,"max_gap_ms":126,"net_ok":30,"net_fail":19,"hc_fails":249,"mem_free":9296}
+INFO:     10.243.121.146:21194 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=58025 diag={"ticks":504,"max_gap_ms":126,"net_ok":31,"net_fail":19,"hc_fails":254,"mem_free":9296}
+INFO:     10.243.121.146:10087 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=59203 diag={"ticks":514,"max_gap_ms":127,"net_ok":32,"net_fail":19,"hc_fails":259,"mem_free":9296}
+INFO:     10.243.121.146:14456 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=60349 diag={"ticks":524,"max_gap_ms":124,"net_ok":33,"net_fail":19,"hc_fails":264,"mem_free":9296}
+INFO:     10.243.121.146:21125 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=61514 diag={"ticks":534,"max_gap_ms":124,"net_ok":34,"net_fail":19,"hc_fails":269,"mem_free":9088}
+INFO:     10.243.121.146:1141 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=62681 diag={"ticks":544,"max_gap_ms":125,"net_ok":35,"net_fail":19,"hc_fails":274,"mem_free":9296}
+INFO:     10.243.121.146:16803 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=63849 diag={"ticks":554,"max_gap_ms":125,"net_ok":36,"net_fail":19,"hc_fails":279,"mem_free":9296}
+INFO:     10.243.121.146:12780 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=65075 diag={"ticks":565,"max_gap_ms":123,"net_ok":37,"net_fail":19,"hc_fails":285,"mem_free":9248}
+INFO:     10.243.121.146:6567 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=66248 diag={"ticks":575,"max_gap_ms":124,"net_ok":38,"net_fail":19,"hc_fails":290,"mem_free":9040}
+INFO:     10.243.121.146:18839 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=67394 diag={"ticks":585,"max_gap_ms":121,"net_ok":39,"net_fail":19,"hc_fails":295,"mem_free":9248}
+INFO:     10.243.121.146:28475 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=68555 diag={"ticks":595,"max_gap_ms":122,"net_ok":40,"net_fail":19,"hc_fails":300,"mem_free":9248}
+INFO:     10.243.121.146:22575 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=69720 diag={"ticks":605,"max_gap_ms":120,"net_ok":41,"net_fail":19,"hc_fails":305,"mem_free":9296}
+INFO:     10.243.121.146:16258 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=70910 diag={"ticks":615,"max_gap_ms":122,"net_ok":42,"net_fail":19,"hc_fails":310,"mem_free":9104}
+INFO:     10.243.121.146:29730 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=72063 diag={"ticks":625,"max_gap_ms":121,"net_ok":43,"net_fail":19,"hc_fails":315,"mem_free":9296}
+INFO:     10.243.121.146:17151 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=73249 diag={"ticks":635,"max_gap_ms":123,"net_ok":44,"net_fail":19,"hc_fails":320,"mem_free":9296}
+INFO:     10.243.121.146:26509 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=74394 diag={"ticks":645,"max_gap_ms":121,"net_ok":45,"net_fail":19,"hc_fails":325,"mem_free":9296}
+INFO:     10.243.121.146:11239 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=75586 diag={"ticks":655,"max_gap_ms":129,"net_ok":46,"net_fail":19,"hc_fails":330,"mem_free":9296}
+INFO:     10.243.121.146:1320 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=76753 diag={"ticks":665,"max_gap_ms":123,"net_ok":47,"net_fail":19,"hc_fails":335,"mem_free":9088}
+INFO:     10.243.121.146:27175 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=77903 diag={"ticks":675,"max_gap_ms":122,"net_ok":48,"net_fail":19,"hc_fails":340,"mem_free":9296}
+INFO:     10.243.121.146:8164 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=79140 diag={"ticks":686,"max_gap_ms":119,"net_ok":49,"net_fail":19,"hc_fails":346,"mem_free":9248}
+INFO:     10.243.121.146:2387 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=80281 diag={"ticks":696,"max_gap_ms":120,"net_ok":50,"net_fail":19,"hc_fails":351,"mem_free":9248}
+INFO:     10.243.121.146:20706 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=81435 diag={"ticks":706,"max_gap_ms":122,"net_ok":51,"net_fail":19,"hc_fails":356,"mem_free":9040}
+INFO:     10.243.121.146:19397 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     10.243.121.146:1525 - "GET /ping?dev=casa-sala&up=29 HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=151 diag={"ticks":2,"max_gap_ms":122,"net_ok":0,"net_fail":0,"hc_fails":1,"mem_free":12512}
+INFO:     10.243.121.146:3567 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=1340 diag={"ticks":12,"max_gap_ms":124,"net_ok":1,"net_fail":0,"hc_fails":6,"mem_free":9344}
+INFO:     10.243.121.146:21972 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=2501 diag={"ticks":22,"max_gap_ms":125,"net_ok":2,"net_fail":0,"hc_fails":11,"mem_free":9344}
+INFO:     10.243.121.146:27004 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=3693 diag={"ticks":32,"max_gap_ms":125,"net_ok":3,"net_fail":0,"hc_fails":16,"mem_free":9344}
+INFO:     10.243.121.146:22419 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=4868 diag={"ticks":43,"max_gap_ms":121,"net_ok":4,"net_fail":0,"hc_fails":22,"mem_free":9296}
+INFO:     10.243.121.146:18073 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=6045 diag={"ticks":53,"max_gap_ms":125,"net_ok":5,"net_fail":0,"hc_fails":27,"mem_free":9104}
+INFO:     10.243.121.146:20771 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=7208 diag={"ticks":63,"max_gap_ms":122,"net_ok":6,"net_fail":0,"hc_fails":32,"mem_free":9248}
+INFO:     10.243.121.146:20215 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=8368 diag={"ticks":73,"max_gap_ms":122,"net_ok":7,"net_fail":0,"hc_fails":37,"mem_free":9296}
+INFO:     10.243.121.146:9375 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=9587 diag={"ticks":84,"max_gap_ms":119,"net_ok":8,"net_fail":0,"hc_fails":43,"mem_free":9248}
+INFO:     10.243.121.146:7216 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=10731 diag={"ticks":94,"max_gap_ms":120,"net_ok":9,"net_fail":0,"hc_fails":48,"mem_free":9056}
+INFO:     10.243.121.146:28640 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=11857 diag={"ticks":104,"max_gap_ms":119,"net_ok":10,"net_fail":0,"hc_fails":53,"mem_free":9248}
+INFO:     10.243.121.146:3814 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=13021 diag={"ticks":114,"max_gap_ms":119,"net_ok":11,"net_fail":0,"hc_fails":58,"mem_free":9248}
+INFO:     10.243.121.146:31291 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=14176 diag={"ticks":124,"max_gap_ms":120,"net_ok":12,"net_fail":0,"hc_fails":63,"mem_free":9248}
+INFO:     10.243.121.146:19580 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=15342 diag={"ticks":134,"max_gap_ms":120,"net_ok":13,"net_fail":0,"hc_fails":68,"mem_free":9056}
+INFO:     10.243.121.146:18923 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=16485 diag={"ticks":144,"max_gap_ms":119,"net_ok":14,"net_fail":0,"hc_fails":73,"mem_free":9248}
+INFO:     10.243.121.146:31286 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=17651 diag={"ticks":154,"max_gap_ms":119,"net_ok":15,"net_fail":0,"hc_fails":78,"mem_free":9248}
+INFO:     10.243.121.146:10527 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=18822 diag={"ticks":164,"max_gap_ms":124,"net_ok":16,"net_fail":0,"hc_fails":83,"mem_free":9296}
+INFO:     10.243.121.146:6759 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=19996 diag={"ticks":174,"max_gap_ms":124,"net_ok":17,"net_fail":0,"hc_fails":88,"mem_free":9296}
+INFO:     10.243.121.146:20967 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     sync device=casa-sala v=1 up=21149 diag={"ticks":184,"max_gap_ms":125,"net_ok":18,"net_fail":0,"hc_fails":93,"mem_free":9104}
+INFO:     10.243.121.146:26722 - "POST /api/device/sync HTTP/1.0" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [5367]
+=== inalcanzable ===
+net fail ping TimeoutError()
+ctl ticks=46 gap=122 gap_max=126 net_ok=0 net_fail=1 hc_fails=23 mem=9728 memgc=-1 v=1 vals={1: 467.5, 2: 0.0, 3: 200.0}
+net fail ping TimeoutError()
+ctl ticks=91 gap=105 gap_max=130 net_ok=0 net_fail=2 hc_fails=46 mem=13024 memgc=-1 v=1 vals={1: 462.5, 2: 0.0, 3: 200.0}
+net fail ping TimeoutError()
+ctl ticks=135 gap=106 gap_max=149 net_ok=0 net_fail=3 hc_fails=68 mem=9648 memgc=-1 v=1 vals={1: 456.5, 2: 0.0, 3: 200.0}
+net fail ping TimeoutError()
+ctl ticks=179 gap=105 gap_max=149 net_ok=0 net_fail=4 hc_fails=90 mem=9648 memgc=-1 v=1 vals={1: 472.0, 2: 0.0, 3: 200.0}
+net fail ping TimeoutError()

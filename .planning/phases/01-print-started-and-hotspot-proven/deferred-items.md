@@ -8,3 +8,6 @@
   At this hour the simulated night produces more light events, so the offline event lands on page 2. Not caused by plan 01-05
   (no pin or config value is read by the demo history). Out of scope here; belongs to plan 03-03 / Phase 3 (make the test
   independent of the clock, for example by freezing `end`). The other 403 tests passed on the same run.
+
+Update 2026-12-08 (later run of plan 01-05): the same test passed in the full suite (404 passed, 0 failed, 0 skipped) at a
+different hour of the day, which confirms the clock dependence. The underlying fragility remains for Phase 3 to fix.
