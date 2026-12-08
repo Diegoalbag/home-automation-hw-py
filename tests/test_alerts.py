@@ -252,16 +252,16 @@ def test_message_uses_one_decimal_with_a_comma_but_the_value_is_raw(db_session):
 
 def test_a_sensor_that_stops_reporting_goes_stale_at_exactly_the_timeout(db_session):
     t0 = datetime.now(timezone.utc)
-    _sync(db_session, t0, readings=[_reading(1, 1000.0), _reading(2, 1.0), _reading(3, 1.0)])
+    _sync(db_session, t0, readings=[_reading(1, 1000.0), _reading(2, 1.0)])
     for i in range(1, 15):
-        _sync(db_session, t0 + timedelta(seconds=i), readings=[_reading(1, 1000.0), _reading(2, 1.0)])
+        _sync(db_session, t0 + timedelta(seconds=i), readings=[_reading(1, 1000.0)])
     assert _all(db_session, "sensor_stale") == []  # 14 s of silence
-    _sync(db_session, t0 + timedelta(seconds=15), readings=[_reading(1, 1000.0), _reading(2, 1.0)])
+    _sync(db_session, t0 + timedelta(seconds=15), readings=[_reading(1, 1000.0)])
     rows = _all(db_session, "sensor_stale")
-    assert len(rows) == 1 and rows[0].sensor_id == 3 and "Obstáculo" in rows[0].message
-    _sync(db_session, t0 + timedelta(seconds=16), readings=[_reading(1, 1000.0), _reading(2, 1.0)])
+    assert len(rows) == 1 and rows[0].sensor_id == 2 and "Movimiento" in rows[0].message
+    _sync(db_session, t0 + timedelta(seconds=16), readings=[_reading(1, 1000.0)])
     assert len(_all(db_session, "sensor_stale")) == 1  # one active alert, not one per sync
-    _sync(db_session, t0 + timedelta(seconds=17), readings=[_reading(3, 1.0)])
+    _sync(db_session, t0 + timedelta(seconds=17), readings=[_reading(2, 1.0)])
     assert [r.status for r in _all(db_session, "sensor_stale")] == ["resolved"]
 
 
@@ -271,23 +271,23 @@ def test_a_sensor_that_never_reported_counts_from_the_device_coming_online(db_se
         _sync(db_session, t0 + timedelta(seconds=i))
     assert _all(db_session, "sensor_stale") == []
     _sync(db_session, t0 + timedelta(seconds=15))
-    assert sorted(r.sensor_id for r in _all(db_session, "sensor_stale")) == [1, 2, 3]
+    assert sorted(r.sensor_id for r in _all(db_session, "sensor_stale")) == [1, 2]
 
 
 def test_disabled_sensors_never_go_stale_and_disabling_resolves_the_alert(db_session):
     t0 = datetime.now(timezone.utc)
-    db_session.get(Sensor, 3).enabled = False
+    db_session.get(Sensor, 2).enabled = False
     db_session.commit()
     for i in range(16):
-        _sync(db_session, t0 + timedelta(seconds=i), readings=[_reading(1, 1000.0), _reading(2, 1.0)])
+        _sync(db_session, t0 + timedelta(seconds=i), readings=[_reading(1, 1000.0)])
     assert _all(db_session, "sensor_stale") == []
-    db_session.get(Sensor, 3).enabled = True
+    db_session.get(Sensor, 2).enabled = True
     db_session.commit()
-    _sync(db_session, t0 + timedelta(seconds=16), readings=[_reading(1, 1000.0), _reading(2, 1.0)])
+    _sync(db_session, t0 + timedelta(seconds=16), readings=[_reading(1, 1000.0)])
     assert len(_active(db_session, "sensor_stale")) == 1
-    db_session.get(Sensor, 3).enabled = False
+    db_session.get(Sensor, 2).enabled = False
     db_session.commit()
-    _sync(db_session, t0 + timedelta(seconds=17), readings=[_reading(1, 1000.0), _reading(2, 1.0)])
+    _sync(db_session, t0 + timedelta(seconds=17), readings=[_reading(1, 1000.0)])
     assert _active(db_session, "sensor_stale") == []
 
 
@@ -306,7 +306,7 @@ def test_status_filters(db_session):
     base = datetime.now(timezone.utc)
     _add_alert(db_session, "open", base, sensor_id=1)
     _add_alert(db_session, "acknowledged", base, sensor_id=2)
-    _add_alert(db_session, "resolved", base, sensor_id=3)
+    _add_alert(db_session, "resolved", base, room_id=1)
 
     def names(estado):
         return sorted(a.status for a in alerts.list_alerts(db_session, estado))
@@ -410,7 +410,7 @@ def test_open_alert_page_has_a_reconocer_button_only_for_open_alerts(logged_clie
 def test_one_active_alert_per_type_and_source(db_session):
     t0 = datetime.now(timezone.utc)
     _limits(db_session, 1, 0, 100)
-    _limits(db_session, 3, 0, 100)
+    _limits(db_session, 2, 0, 100)
     _sync(db_session, t0, readings=[_reading(1, 150.0)])
     _sync(db_session, t0 + timedelta(seconds=1), readings=[_reading(1, 160.0)])
     assert len(_all(db_session, "out_of_range")) == 1  # two triggers, one active alert
@@ -424,13 +424,17 @@ def test_one_active_alert_per_type_and_source(db_session):
     _sync(db_session, t0 + timedelta(seconds=3), readings=[_reading(1, 50.0)])
     _sync(db_session, t0 + timedelta(seconds=4), readings=[_reading(1, 150.0)])
     assert [r.status for r in _all(db_session, "out_of_range")] == ["resolved", "open"]
-    _sync(db_session, t0 + timedelta(seconds=5), readings=[_reading(3, 5000.0)])  # another sensor
-    assert sorted(r.sensor_id for r in _active(db_session, "out_of_range")) == [1, 3]
+    _sync(db_session, t0 + timedelta(seconds=5), readings=[_reading(2, 5000.0)])  # another sensor
+    assert sorted(r.sensor_id for r in _active(db_session, "out_of_range")) == [1, 2]
 
 
 def test_equal_timestamps_are_listed_by_id_descending(db_session):
     ts = datetime.now(timezone.utc)
-    ids = [_add_alert(db_session, "open", ts, sensor_id=i).id for i in (1, 2, 3)]
+    ids = [
+        _add_alert(db_session, "open", ts, sensor_id=1).id,
+        _add_alert(db_session, "open", ts, sensor_id=2).id,
+        _add_alert(db_session, "open", ts, sensor_id=1, type="sensor_stale").id,  # other type: the unique index holds
+    ]
     assert [a.id for a in alerts.list_alerts(db_session)] == sorted(ids, reverse=True)
     older = _add_alert(db_session, "open", ts - timedelta(seconds=1), room_id=1)
     assert alerts.list_alerts(db_session)[-1].id == older.id
@@ -485,7 +489,7 @@ def test_fresh_seed_sets_valid_ranges_by_driver_and_the_offline_timeout(db_sessi
     sensors = {s.id: s for s in db_session.scalars(select(Sensor))}
     assert (sensors[1].valid_min, sensors[1].valid_max) == (0, 65535)  # adc
     assert (sensors[2].valid_min, sensors[2].valid_max) == (0, 1)  # digital
-    assert (sensors[3].valid_min, sensors[3].valid_max) == (0, 1)  # digital (obstáculo)
+    assert 3 not in sensors  # the Sala has two sensors (DEC-12)
     assert db_session.scalar(select(Setting.value).where(Setting.key == "offline_timeout_s")) == "15"
 
 

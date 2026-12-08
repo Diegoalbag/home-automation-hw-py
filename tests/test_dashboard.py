@@ -155,7 +155,7 @@ def test_view_labels_the_simulator_and_formats_values(db_session):
     room = db_session.get(Room, 1)
     room.light_on, room.light_reason, room.light_at = True, "manual", now
     for s in db_session.scalars(select(Sensor)):
-        s.last_value = {1: 12000.0, 2: 1.0, 3: 1.0}[s.id]
+        s.last_value = {1: 12000.0, 2: 1.0}[s.id]
         s.last_at = now
     source = db_session.get(Setting, "device_source")
     if source is None:
@@ -168,7 +168,7 @@ def test_view_labels_the_simulator_and_formats_values(db_session):
     assert view["device"]["age_text"] == "última señal hace 2 s"
     assert view["rooms"][0]["light_text"] == "Encendida" and view["rooms"][0]["reason_text"] == "Manual desde la app"
     texts = {s["id"]: s["value_text"] for s in view["sensors"]}
-    assert texts == {1: "12000", 2: "1", 3: "1"}
+    assert texts == {1: "12000", 2: "1"}
 
 
 def test_online_comes_from_last_seen_not_from_the_column(db_session):
@@ -501,7 +501,7 @@ def test_rule_forms_are_on_the_card_in_role_order(logged_client):
     page = logged_client.get("/").text
     assert "Editar regla automática" in page and 'inputmode="decimal"' in page
     assert page.index("Requiere") < page.index("Dispara")
-    assert page.count("/rooms/1/rules/") >= 6  # action and hx-post for each of the three rules
+    assert page.count("/rooms/1/rules/") >= 4  # action and hx-post for each of the two rules
     assert "Guardar" in page
 
 
@@ -604,7 +604,7 @@ def test_stream_follows_simulator_and_manual_switch(backend_server):
     try:
         name, snap = stream.next(10)
         assert name == "snapshot" and snap["device"]["badge_text"] == "sin señal"
-        assert [r["id"] for r in snap["rooms"]] == [1] and [s["id"] for s in snap["sensors"]] == [1, 2, 3]
+        assert [r["id"] for r in snap["rooms"]] == [1] and [s["id"] for s in snap["sensors"]] == [1, 2]
 
         sim = subprocess.Popen(
             [sys.executable, str(ROOT / "tools" / "simulator.py"), "--host", host, "--port", str(port), "--seconds", "40"],

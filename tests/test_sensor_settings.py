@@ -252,7 +252,8 @@ def test_names_are_rendered_escaped(logged_client, db_session):
 def test_sensors_are_listed_by_id_and_rooms_by_id(logged_client, db_session):
     _add_room(db_session)
     page = logged_client.get("/sensores").text
-    assert page.index('id="sensor-1"') < page.index('id="sensor-2"') < page.index('id="sensor-3"')
+    assert page.index('id="sensor-1"') < page.index('id="sensor-2"')
+    assert 'id="sensor-3"' not in page
     first = page[page.index('id="sensor-1-room"') :]
     assert first.index(">Sala<") < first.index(">Cocina<")
 
@@ -342,7 +343,7 @@ def test_sensor_routes_without_a_session_redirect_to_login(client):
 
 def test_the_page_has_a_live_value_cell_per_sensor(logged_client):
     page = logged_client.get("/sensores").text
-    for sid in (1, 2, 3):
+    for sid in (1, 2):
         assert 'id="sensor-%d-value"' % sid in page
     assert "/static/dashboard.js" in page and "Sensores" in page
 

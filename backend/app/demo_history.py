@@ -65,8 +65,8 @@ def _daylight(minute):
 def _candidate(sensor, config, t, rng, digital_rank=0):
     """One candidate value for one sensor at local time `t`.
 
-    digital_rank is the sensor's ordinal among the digital sensors by id: the first one is the PIR
-    (evening presence profile), later ones are the IR obstacle module (rare 0/1 hits)."""
+    digital_rank is the sensor's ordinal among the digital sensors by id: the first (the PIR) gets the
+    evening presence profile, any later digital sensor (none in the current config) a rare 0/1 profile."""
     driver = sensor["driver"]
     if driver == "adc":
         thr = _first_threshold(config, sensor["id"], "require")

@@ -356,19 +356,21 @@ def test_report_validates_against_syncrequest():
     report = sim.make_report(state, "casa-sala", 1000)
     parsed = SyncRequest.model_validate(report)
     assert parsed.sim is True
-    assert {r.sensor_id for r in parsed.readings} == {1, 2, 3}
+    assert {r.sensor_id for r in parsed.readings} == {1, 2}
     assert report["events"] == [{"type": "boot", "age_ms": 0}]
 
 
 def test_sim_values_follow_the_config_thresholds():
     cfg = load_config()
+    thr = cfg["rooms"][0]["auto"]["require"][0]["threshold"]
     low = sim.sim_values(cfg, 0.0, 40.0)
     high = sim.sim_values(cfg, 20.0, 40.0)
-    assert low[1] == 8000 and high[1] == 24000  # 0.5x and 1.5x of 16000
-    assert low[2] == 1.0 and low[3] == 0.0  # PIR in quarter 0, obstacle clear
-    mid = sim.sim_values(cfg, 12.0, 40.0)  # phase 0.3: the obstacle window, distinct from the PIR's
-    assert mid[3] == 1.0 and mid[2] == 0.0
-    assert high[2] == 0.0 and high[3] == 0.0
+    assert set(low) == {1, 2} and set(high) == {1, 2}
+    assert low[1] == pytest.approx(0.5 * thr) and high[1] == pytest.approx(1.5 * thr)  # 0.5x and 1.5x
+    assert low[2] == 1.0  # PIR in quarter 0
+    mid = sim.sim_values(cfg, 12.0, 40.0)  # phase 0.3: past the PIR's quarter
+    assert set(mid) == {1, 2} and mid[2] == 0.0
+    assert high[2] == 0.0
 
 
 def test_simulator_without_token_exits_2():

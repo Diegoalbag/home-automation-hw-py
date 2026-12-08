@@ -148,11 +148,9 @@ def test_seed_sala(seeded, config):
     assert room.light_pin == config["rooms"][0]["light"]["pin"]
     drivers = {x.driver for x in s.scalars(select(Sensor))}
     assert drivers == {"adc", "digital"}
-    obstacle = s.get(Sensor, 3)
-    assert obstacle.driver == "digital" and obstacle.pin == 14
-    assert json.loads(obstacle.params_json)["invert"] is True
+    assert s.get(Sensor, 3) is None
     rules = s.scalars(select(Rule).order_by(Rule.role, Rule.position)).all()
-    assert [(r.role, r.position) for r in rules] == [("require", 0), ("trigger", 0), ("trigger", 1)]
+    assert [(r.role, r.position) for r in rules] == [("require", 0), ("trigger", 0)]
     settings = {x.key: x.value for x in s.scalars(select(Setting))}
     assert settings["config_version"] == "1"
     assert settings["sync_ms"] == "1000"
@@ -223,8 +221,8 @@ def test_seed_is_idempotent(seeded, config):
     s = seeded
     assert seed_mod.seed(s, config, "test-token") is False
     assert len(s.scalars(select(Device)).all()) == 1
-    assert len(s.scalars(select(Rule)).all()) == 3
-    assert len(s.scalars(select(Sensor)).all()) == 3
+    assert len(s.scalars(select(Rule)).all()) == 2
+    assert len(s.scalars(select(Sensor)).all()) == 2
 
 
 def test_seed_requires_device_token_and_database_url(monkeypatch):

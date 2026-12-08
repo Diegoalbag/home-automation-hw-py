@@ -163,7 +163,7 @@ def test_api_state_returns_the_house_snapshot(logged_client):
     assert r.status_code == 200
     body = r.json()
     assert set(body) >= {"device", "rooms", "sensors"}
-    assert body["rooms"][0]["name"] == "Sala" and len(body["sensors"]) == 3
+    assert body["rooms"][0]["name"] == "Sala" and len(body["sensors"]) == 2
     assert body["device"]["online"] is False
 
 

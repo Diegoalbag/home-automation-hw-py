@@ -46,7 +46,7 @@ def sim_values(cfg, t_s, period_s):
 
     adc: triangle wave between 0.5x and 1.5x the threshold of the first require condition.
     digital: the k-th digital sensor by id (k = 0, 1, ...) is 1.0 during quarter (k mod 4) of each
-      period, else 0.0: the PIR takes quarter 0 and the IR obstacle module quarter 1.
+      period, else 0.0 (the PIR, the only digital sensor in the current config, takes quarter 0).
     hcsr04: the trigger threshold minus 2 during the second quarter, else params.max_cm.
     """
     phase = (t_s / period_s) % 1.0
