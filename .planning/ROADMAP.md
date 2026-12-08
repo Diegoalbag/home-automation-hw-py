@@ -42,7 +42,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. On the breadboard, changing a sensor (covering the LDR, or triggering the digital input) switches the LED through the shared engine. Holding the value at the threshold does not make it flicker, thanks to hysteresis and the minimum on/off time. The same engine file passes its pytest suite on the laptop.
   5. The sync contract (`POST /api/device/sync`, JSON shapes, config document) is written down. The database built from the models has users, devices, rooms, sensors, rules, settings, readings, events and alerts, and it is exported as `schema.sql`.
 
-**Plans**: 4/6 plans executed
+**Plans**: 5/6 plans executed
 **Plan count rationale**: coarse granularity aims for 1-3 plans per phase. Phase 1 has 6 because of its hardware gates and the board change. Each gate needs its own blocking pause and its own wave: the user's laptop gate (package approval, PostgreSQL server setup, maqueta photos), `esptool chip-id` before any pin exists (D-07), the erase decision with the bench and hotspot session, and the physical breadboard session. On 2026-11-15 the board turned out to be an ESP8266 (DEC-07), not an ESP32: the laptop-side port (01-04) became its own plan because it did not fit inside the two board plans. Laptop-only work (01-01 to 01-04) is kept apart from board work (01-05, 01-06), so a hardware delay never blocks the software foundation.
 **Evidence captured**: photos of the printed maqueta (user), `esptool chip-id` output, cold-boot ping log, outage logs, flicker/gesture clip, pytest output, `schema.sql`, `docs/contract.md`, the Phase 1 test-table rows (`docs/pruebas/01-0*.md`) and decision-log entries in `docs/decisiones.md`. The chip variant is recorded in `docs/evidence/chip-id.txt` and the `pins.py` header.
 **Sensor list**: known (D-03): LDR, PIR HC-SR501 and HC-SR04 ultrasonic, with one light channel (D-06).
@@ -64,7 +64,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 01-05-PLAN.md — ESP8266 bring-up and hotspot proof: blocking erase decision with the bench/secrets/firewall setup, `esptool chip-id` first, then `pins.py` and config pins from its result and the board labels (D-07), backup + erase + MicroPython 1.29.0 flash, token + `casa` database reseeded as `casa-sala`, deploy in the DEC-07 format, engine cases and 5-minute memory gate on the board, cold resets to `/ping` over the real hotspot with the firewall reachability record, refused and black-holed backend, DEC-08 (wave 4)
+- [x] 01-05-PLAN.md — ESP8266 bring-up and hotspot proof: blocking erase decision with the bench/secrets/firewall setup, `esptool chip-id` first, then `pins.py` and config pins from its result and the board labels (D-07), backup + erase + MicroPython 1.29.0 flash, token + `casa` database reseeded as `casa-sala`, deploy in the DEC-07 format, engine cases and 5-minute memory gate on the board, cold resets to `/ping` over the real hotspot with the firewall reachability record, refused and black-holed backend, DEC-08 (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
@@ -185,7 +185,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4. The Phase 1 print runs in 
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Print Started and Hotspot Proven | 4/6 | In Progress|  |
+| 1. Print Started and Hotspot Proven | 5/6 | In Progress|  |
 | 2. Core Loop: The App Controls the House | 1/3 | In Progress|  |
 | 3. Alerts, History and Reports | 2/3 | In Progress|  |
 | 4. Maqueta Assembled and Defense Ready | 0/3 | Not started | - |
