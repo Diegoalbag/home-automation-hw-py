@@ -8,7 +8,7 @@
       "name": "Luminosidad",
       "unit": "raw",
       "driver": "adc",
-      "pin": null,
+      "pin": 0,
       "poll_ms": 200,
       "deadband": 500,
       "params": {"oversample": 16, "smooth": 8}
@@ -19,7 +19,7 @@
       "name": "Movimiento",
       "unit": null,
       "driver": "digital",
-      "pin": null,
+      "pin": 13,
       "poll_ms": 100,
       "deadband": 0,
       "params": {"warmup_s": 60, "smooth": 1}
@@ -30,17 +30,17 @@
       "name": "Distancia",
       "unit": "cm",
       "driver": "hcsr04",
-      "pin": null,
+      "pin": 12,
       "poll_ms": 150,
       "deadband": 1,
-      "params": {"echo_pin": null, "timeout_us": 12000, "max_cm": 200, "smooth": 3, "median": true}
+      "params": {"echo_pin": 14, "timeout_us": 12000, "max_cm": 200, "smooth": 3, "median": true}
     }
   ],
   "rooms": [
     {
       "id": 1,
       "name": "Sala",
-      "light": {"pin": null, "active_high": true},
+      "light": {"pin": 5, "active_high": true},
       "mode": "auto",
       "manual_on": false,
       "default_on": false,

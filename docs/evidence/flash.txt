@@ -1,0 +1,33 @@
+decision=a
+image=ESP8266_GENERIC-20260824-v1.29.0.bin
+image_sha256=94bfdf94a6c48ac5dfe79203577baad61a58c2525cc39a010b934a6666d4c551
+date=2026-12-08T02:56:46Z
+=== flash-id ===
+esptool v5.6.0
+Serial port /dev/cu.usbserial-0001:
+Connecting....
+Detecting chip type... ESP8266
+Connected to ESP8266 on /dev/cu.usbserial-0001:
+Chip type:          ESP8266EX
+Features:           Wi-Fi, 160MHz
+Crystal frequency:  26MHz
+MAC:                84:f3:eb:b2:cc:b2
+
+Uploading stub flasher...
+Running stub flasher...
+Stub flasher running.
+
+Flash Memory Information:
+=========================
+Manufacturer: ef
+Device: 4016
+Detected flash size: 4MB
+
+Hard resetting via RTS pin...
+backup_sha256=bac24d68c05b4d2f16055669ea4c7ada14f6cd1f8ebc43f5deba0ef91c04a980
+backup_baud=230400 (460800 failed with serial noise, retried)
+flash_mode=dio flash_size=detect baud=460800 (first attempt, no fallback needed)
+platform_version=esp8266 (1, 29, 0, '')
+mem_free_boot=36768
+platform_version_3=esp8266 (1, 29, 0)
+files=app.py boot.py cfgstore.py device_config.json drivers.py engine.py engine_cases.py httpmini.py main.py net.py pins.py sala_config.json

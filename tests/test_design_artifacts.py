@@ -90,7 +90,7 @@ def test_pin_rows_cover_every_sensor_and_light_with_no_empty_cell():
 
 
 def test_null_pins_show_the_proposal_and_set_pins_show_confirmed():
-    rows = {r["signal"]: r for r in _rows()}
+    rows = {r["signal"]: r for r in _rows(_with_pins())}  # all pins null: the proposal, independent of the real config
     assert all(r["status"] == "propuesto, pendiente de chip-id (plan 01-05)" for r in rows.values())
     assert rows["Luminosidad"]["gpio"] == "A0 (canal ADC 0)" and rows["Luminosidad"]["board"] == "A0"
     assert (rows["Movimiento"]["gpio"], rows["Movimiento"]["board"]) == ("GPIO 13", "D7")
