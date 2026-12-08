@@ -13,7 +13,7 @@ from sqlalchemy import select
 from . import alerts, control, history, records
 from .auth import LoginRequired, get_db, require_user, templates
 from .models import Room, Sensor, User
-from .reasons import OP_TEXT, fmt_num, reason_text
+from .reasons import OP_TEXT, day_night, fmt_num, in_day_night_band, reason_text
 
 log = logging.getLogger("uvicorn.error")
 
@@ -52,6 +52,20 @@ def build_view(session, now=None):
         if s["value"] is not None and s["unit"] and s["unit"] != "raw":
             text += " " + s["unit"]
         s["value_text"] = text
+    # The twilight sensor is the subject of a room's `<` require rule: read it from the rule.
+    twilight = {}
+    for r in view["rooms"]:
+        for rule in r["rules"]:
+            if rule["role"] == "require" and rule["op"] == "<":
+                twilight.setdefault(rule["sensor_id"], rule)
+    for s in view["sensors"]:
+        rule = twilight.get(s["id"])
+        # text: threshold-only label (no previous state on the server); hold: the value sits in
+        # the hysteresis band, so the page keeps the label it already shows.
+        s["day_night"] = None if rule is None else {
+            "text": day_night(s["value"], rule),
+            "hold": in_day_night_band(s["value"], rule),
+        }
     for r in view["rooms"]:
         r["mode_text"] = "Auto" if r["mode"] == "auto" else "Manual"
         # Only what the device reported: never the configured mode or manual_on.

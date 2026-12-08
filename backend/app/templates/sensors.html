@@ -10,7 +10,7 @@
   <article id="sensor-{{ s.id }}" class="card sensor-card">
     <div class="sensor-live">
       <h2>{{ s.name }}</h2>
-      <p class="sensor-now"><strong id="sensor-{{ s.id }}-value" class="value">{{ s.value_text }}</strong></p>
+      <p class="sensor-now"><strong id="sensor-{{ s.id }}-value" class="value">{{ s.value_text }}</strong>{% include "_daynight.html" %}</p>
       <p class="sensor-hw">Controlador: {{ f.driver }} · Pin: {{ f.pin if f.pin is not none else "—" }}</p>
     </div>
     <div class="sensor-edit">

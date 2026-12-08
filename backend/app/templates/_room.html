@@ -15,7 +15,7 @@
     {% for s in sensors %}
       <tr>
         <td>{{ s.name }}</td>
-        <td id="sensor-{{ s.id }}-value" class="value">{{ s.value_text }}</td>
+        <td id="sensor-{{ s.id }}-value" class="value">{{ s.value_text }}{% include "_daynight.html" %}</td>
       </tr>
     {% endfor %}
     </tbody>

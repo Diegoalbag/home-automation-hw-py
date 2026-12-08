@@ -48,11 +48,33 @@
     setText("room-" + room.id + "-reason", room.reason_text);
   }
 
+  // Día / Noche badge of the twilight sensor. Inside the hysteresis band the server cannot know
+  // the previous label, so the badge keeps the one it already shows.
+  function applyDayNight(s) {
+    var badge = document.getElementById("sensor-" + s.id + "-daynight");
+    var dn = s.day_night;
+    if (!badge || !dn) {
+      return;
+    }
+    if (!dn.text) {
+      badge.hidden = true;
+      badge.textContent = "";
+      return;
+    }
+    if (dn.hold && !badge.hidden && badge.textContent) {
+      return;
+    }
+    badge.textContent = dn.text;
+    badge.dataset.label = dn.text;
+    badge.hidden = false;
+  }
+
   function apply(data) {
     applyDevice(data.device);
     (data.rooms || []).forEach(applyRoom);
     (data.sensors || []).forEach(function (s) {
       setText("sensor-" + s.id + "-value", s.value_text);
+      applyDayNight(s);
     });
   }
 

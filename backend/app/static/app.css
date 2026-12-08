@@ -34,6 +34,12 @@ main { padding-top: 1rem; padding-bottom: 2rem; }
 .light-state[data-on="none"] { color: var(--muted); }
 .reason { color: var(--muted); font-size: 1.05rem; }
 
+/* Día / Noche badge next to the Luminosidad reading: the word carries the meaning, the border is
+   only a hint. Small on the table, a bit larger on the sensors page and on the projector. */
+.daynight { display: inline-block; margin-left: 0.5rem; padding: 0.05rem 0.6rem; border: 2px solid var(--accent); border-radius: 999px; font-size: 0.85rem; font-weight: 700; color: var(--accent); vertical-align: middle; }
+.daynight[data-label="Noche"] { color: #fff; background: #2b3a55; border-color: #2b3a55; }
+.daynight[hidden] { display: none; }
+
 table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
 th, td { text-align: left; padding: 0.4rem 0.25rem; }
 td.value { font-size: 1.5rem; font-weight: 700; }
@@ -112,6 +118,7 @@ td.value { font-size: 1.5rem; font-weight: 700; }
   .sensor-now .value { font-size: 3.2rem; }
   td.value { font-size: 2rem; }
   .badge { font-size: 1.15rem; }
+  .daynight { font-size: 1.05rem; }
   .reason { font-size: 1.15rem; }
 }
 

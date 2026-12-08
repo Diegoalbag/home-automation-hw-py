@@ -1,0 +1,1 @@
+{% if s.day_night is not none %}<span id="sensor-{{ s.id }}-daynight" class="daynight" data-label="{{ s.day_night.text or '' }}"{% if not s.day_night.text %} hidden{% endif %}>{{ s.day_night.text or '' }}</span>{% endif %}

@@ -105,3 +105,26 @@ def reason_text(room, sensors_by_id):
     if code == "auto:dwell":
         return "Auto: esperando el tiempo mínimo entre cambios"
     return "Estado: %s" % code
+
+
+NIGHT = "Noche"
+DAY = "Día"
+
+
+def day_night(value, rule, prev=None):
+    """'Noche' / 'Día' for a sensor that is a `<` require condition (the twilight sensor).
+
+    Same hysteresis as the engine, by reusing its `cond`: Noche when value < threshold, Día
+    when value >= threshold + hysteresis, and inside the band the previous label stays.
+    With no previous label (first render) only the threshold decides. None for no reading."""
+    if value is None:
+        return None
+    return NIGHT if cond(_engine_cond(rule), value, prev == NIGHT) else DAY
+
+
+def in_day_night_band(value, rule):
+    """True when value sits inside the hysteresis band, where the previous label must stay."""
+    if value is None:
+        return False
+    c = _engine_cond(rule)
+    return cond(c, value, True) != cond(c, value, False)
