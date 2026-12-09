@@ -1,0 +1,11 @@
+fecha=2026-12-08T22:34:36Z
+variante=ESP8266EX
+placa=NodeMCU
+a0_raw=253
+a0_divisor=si
+variante_ldr=A
+dark_off=10635
+dark_on=10635
+bright=18443
+threshold=14539
+hyst=1952

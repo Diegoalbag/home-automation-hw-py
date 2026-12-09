@@ -11,12 +11,12 @@
     {
       "number": "2",
       "name": "Core Loop: The App Controls the House",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "3",
       "name": "Alerts, History and Reports",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "4",
@@ -27,7 +27,7 @@
   "next": {
     "command": "/gsd:progress --next",
     "label": "Advance to the next step",
-    "reason": "Phase 2 of 4 · executing"
+    "reason": "Phase 3 of 4 · executing"
   },
-  "updated_at": "2026-12-02T20:28:04.722Z"
+  "updated_at": "2026-12-06T13:39:17.418Z"
 }
